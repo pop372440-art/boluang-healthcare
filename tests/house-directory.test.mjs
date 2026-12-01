@@ -13,6 +13,12 @@ function documentStub(){
 function descendants(node){return [node,...node.children.flatMap(descendants)];}
 function render(options={}){const doc=documentStub();const selected=renderHouseDirectory({doc,scope:{role:'admin'},rows,masked:false,onPage(){},onDetails(){},...options});return {selected,nodes:descendants(doc.root),doc};}
 test('public and failed-load states never render any patient or navigation',()=>{for(const options of [{scope:null},{phase:'error'},{phase:'loading'},{scope:{role:'unknown'}}]){const {nodes,selected}=render(options);assert.equal(selected,null);assert.ok(nodes.every(n=>!['a','img'].includes(n.tag)));assert.ok(nodes.every(n=>!n.textContent.includes('PRIVATE_NAME')));}});
-test('masking removes names, addresses, photos and exact-location links',()=>{const {nodes}=render({masked:true});assert.ok(nodes.every(n=>!['a','img'].includes(n.tag)));assert.ok(nodes.every(n=>!n.textContent.includes('PRIVATE_NAME')&&!n.textContent.includes('๑๒')));});
+test('masking shows village totals without individual records or exact-house query results',()=>{
+ const {nodes,selected}=render({masked:true,query:'12/1',selectedId:'a',index:1});
+ assert.equal(selected,null);
+ assert.ok(nodes.every(n=>!['a','img','button'].includes(n.tag)));
+ assert.ok(nodes.every(n=>!/PRIVATE_NAME|๑๒|12\/1|18\.1|98\.3/.test(n.textContent)));
+ for(const line of ['3 รายการผู้รับบริการ','หมู่ที่ 1 · 2 รายการ','หมู่ที่ 12 · 1 รายการ'])assert.ok(nodes.some(n=>n.textContent===line));
+});
 test('Admin navigation uses actual valid coordinates; other roles gain no new exact-location access',()=>{const admin=render();assert.equal(admin.nodes.filter(n=>n.tag==='a').length,3);assert.ok(admin.nodes.some(n=>n.href?.includes('destination=18.1%2C98.3')));const viewer=render({scope:{role:'viewer'}});assert.equal(viewer.nodes.filter(n=>n.tag==='a').length,0);const invalid=render({rows:[rows[1]]});assert.equal(invalid.nodes.filter(n=>n.tag==='a').length,0);});
 test('selection survives refresh; paging and detail buttons identify the displayed record',()=>{let page,detail;const result=render({selectedId:'b',onPage:i=>page=i,onDetails:id=>detail=id});assert.equal(result.selected,'b');result.nodes.find(n=>n.textContent==='ถัดไป').listeners.click();assert.equal(page,2);result.nodes.find(n=>n.textContent==='ดูรายละเอียดและประวัติผลตรวจ').listeners.click();assert.equal(detail,'b');});

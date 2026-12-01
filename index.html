@@ -403,7 +403,7 @@
             <output id="satelliteCount"></output>
           </div>
           <p id="satelliteStatus" role="status"></p>
-          <p class="satellite-key">หมุดผู้รับบริการใช้สีตามหมู่บ้าน · หน่วยบริการใช้สัญลักษณ์เดิม</p>
+          <p id="satelliteMapKey" class="satellite-key">โหมดปกปิด: ซ่อนหมุดผู้รับบริการ · เปิดดูขอบเขตและหน่วยบริการได้</p>
         </form>
         <div id="mapCanvasFrame" class="relative w-full flex-1 min-h-[580px] h-[calc(100vh-235px)] rounded-xl overflow-hidden border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
 
@@ -454,7 +454,7 @@
           <button id="clearHouseSearch" type="button" class="border rounded-lg px-3 py-2">ล้างคำค้น</button>
           <button id="houseRefresh" type="button">อัปเดตข้อมูล</button>
         </form>
-        <p class="text-sm text-slate-600 mb-3">เลขที่บ้านอาจซ้ำกันต่างหมู่ ควรเลือกหมู่บ้านด้วย · เปิดข้อมูลส่วนบุคคลตามสิทธิ์เมื่อจำเป็นต่อการปฏิบัติงาน</p>
+        <p id="directoryPrivacyNote" class="text-sm text-slate-600 mb-3">โหมดปกปิดแสดงเฉพาะยอดตามหมู่บ้าน</p>
         <div id="houseDirectoryResults" aria-live="polite"></div>
       </section>
       <section id="viewSummarySection" class="hidden m-4 bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.03)] overflow-hidden">
