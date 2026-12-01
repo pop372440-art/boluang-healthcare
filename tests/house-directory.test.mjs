@@ -44,11 +44,12 @@ test('directory omits names, photos, full addresses and clinical details even wi
 });
 test('selection survives refresh and paging follows the displayed record',()=>{let page;const result=render({selectedId:'b',onPage:i=>page=i});assert.equal(result.selected,'b');result.nodes.find(n=>n.textContent==='ถัดไป').listeners.click();assert.equal(page,2);});
 test('image preview prioritizes Street View and only falls back to the sheet photo with masking off',async t=>{
- const photo='https://example.invalid/sheet.jpg';
+ const photo='https://drive.google.com/thumbnail?id=SyntheticDriveFileId';
  const row={...rows[0],source:'google_sheets',photoUrl:photo};
  const flush=()=>new Promise(resolve=>setImmediate(resolve));
  let streetResponse={ok:true,status:200,blob:async()=>new Blob(['preview'],{type:'image/jpeg'})};
- const request=t.mock.method(globalThis,'fetch',async()=>streetResponse);
+ let sheetResponse={ok:true,status:200,blob:async()=>new Blob(['redacted'],{type:'image/jpeg'})};
+ const request=t.mock.method(globalThis,'fetch',async url=>url==='/api/street-view'?streetResponse:sheetResponse);
  const preview=options=>render({rows:[row],imageSignal:new AbortController().signal,...options}).doc;
  let doc=preview();
  await flush();
@@ -58,9 +59,15 @@ test('image preview prioritizes Street View and only falls back to the sheet pho
  images[0].listeners.load();
  streetResponse=new Response(null,{status:404});
  doc=preview();await flush();
- images=doc.elements.filter(n=>n.tag==='img');assert.deepEqual(images.map(n=>n.src),[photo]);
- assert.ok(descendants(doc.root).every(n=>n.tag!=='img'));
- assert.ok(descendants(doc.root).some(n=>n.tag==='canvas'&&n['aria-label'].includes('เบลอทั้งภาพ')));
+ images=doc.elements.filter(n=>n.tag==='img');assert.equal(images.length,1);assert.match(images[0].src,/^blob:/);
+ assert.match(images[0].alt,/เบลอเฉพาะใบหน้า/);
+ assert.equal(request.mock.calls.at(-1).arguments[0],'/api/house-photo');
+ assert.deepEqual(JSON.parse(request.mock.calls.at(-1).arguments[1].body),{fileId:'SyntheticDriveFileId'});
+ images[0].listeners.load();
+ sheetResponse=new Response(null,{status:422});
+ doc=preview();await flush();
+ assert.equal(doc.elements.filter(n=>n.tag==='img').length,0);
+ assert.ok(descendants(doc.root).some(n=>n.textContent.includes('จึงซ่อนรูป')));
  doc=preview({masked:true,query:'12/1',locationVillage:'1',locationRows:[row]});
  await flush();
  assert.equal(doc.elements.filter(n=>n.tag==='img').length,0);

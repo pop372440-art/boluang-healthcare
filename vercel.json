@@ -1,5 +1,11 @@
 {
   "version": 2,
   "cleanUrls": true,
+  "functions": {
+    "api/house-photo.js": {
+      "includeFiles": "node_modules/@vladmandic/face-api/model/tiny_face_detector_model*",
+      "maxDuration": 20
+    }
+  },
   "trailingSlash": false
 }
