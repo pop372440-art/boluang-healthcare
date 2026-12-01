@@ -388,6 +388,23 @@
       </nav>
       <!-- VIEW 1: Full-Width, Full-Height Interactive Map -->
       <section id="viewMapSection" class="flex-1 relative bg-[#f8fafc] p-3 flex flex-col">
+        <form id="satelliteSearch" class="satellite-search" hidden aria-label="ค้นหาบนแผนที่ดาวเทียม">
+          <div class="satellite-fields">
+            <label>บ้านเลขที่ (ตรงตัว)<input id="satelliteHouse" placeholder="เช่น 8/2" autocomplete="off"></label>
+            <label>หมู่ที่<select id="satelliteVillage"></select></label>
+            <label>ตำบล<input value="บ่อหลวง" readonly></label>
+            <label>เขต อปท.<input value="เทศบาลตำบลบ่อหลวง" readonly></label>
+          </div>
+          <div class="satellite-actions">
+            <button type="submit">ค้นหา</button>
+            <button type="button" id="satelliteClear">ล้างตัวกรองแผนที่</button>
+            <button type="button" id="satelliteRefresh">อัปเดตข้อมูล</button>
+            <button type="button" id="satelliteLocate">พิกัดของฉัน</button>
+            <output id="satelliteCount"></output>
+          </div>
+          <p id="satelliteStatus" role="status"></p>
+          <p class="satellite-key">หมุดผู้รับบริการใช้สีตามหมู่บ้าน · หน่วยบริการใช้สัญลักษณ์เดิม</p>
+        </form>
         <div id="mapCanvasFrame" class="relative w-full flex-1 min-h-[580px] h-[calc(100vh-235px)] rounded-xl overflow-hidden border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
 
           <!-- Floating Top-Left [ แผนที่ | ดาวเทียม ] Minimal Control -->

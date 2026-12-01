@@ -10,3 +10,16 @@
 .house-tabs :focus-visible,.house-search :focus-visible,.house-panel :focus-visible{outline:2px solid #146452;outline-offset:3px}
 body.map-focus .house-tabs{display:none}
 @media(max-width:720px){.house-result-grid{grid-template-columns:1fr}.house-search label{width:100%}.house-search input,.house-search select{width:100%}}
+.satellite-search{background:#fff;border:1px solid #d9e4df;border-radius:14px;padding:1rem;margin-bottom:.95rem;color:#234139}
+.satellite-search[hidden],body.map-focus .satellite-search{display:none!important}
+.satellite-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem}
+.satellite-fields label{display:grid;gap:.25rem;font-size:.86rem;font-weight:600}
+.satellite-fields input,.satellite-fields select,.satellite-actions button{width:100%;min-height:42px;border:1px solid #d5e0db;border-radius:9px;padding:.45rem .65rem;background:#fff}
+.satellite-fields input[readonly]{background:#f5f8f6}
+.satellite-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.8rem}
+.satellite-actions button{width:auto}
+.satellite-actions button[type=submit]{background:#146452;color:#fff;border-color:#146452}
+.satellite-actions output{margin-inline-start:auto;font-size:.9rem}
+.satellite-key,#satelliteStatus:not(:empty){margin-top:.45rem;font-size:.85rem}
+.staff-satellite:not(.map-focus) #mapCanvasFrame{height:68vh;min-height:440px}
+@media(max-width:767px){#viewMapSection>.satellite-search{min-height:0}.satellite-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.satellite-actions output{margin-inline-start:0}}
