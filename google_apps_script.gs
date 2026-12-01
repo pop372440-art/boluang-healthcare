@@ -10,15 +10,9 @@ function doPost(e){
   const props=PropertiesService.getScriptProperties();const secret=props.getProperty('BRIDGE_TOKEN');
   const body=JSON.parse(e&&e.postData?e.postData.contents:'{}');
   if(!secret||typeof body.token!=='string'||body.token!==secret)return json_({error:'unauthorized'});
-  if(!['list','household_totals'].includes(body.action))return json_({error:'unsupported_action'});
+  if(body.action!=='list')return json_({error:'unsupported_action'});
   const id=props.getProperty('SPREADSHEET_ID')||'1sMbr_fqnYrvr-8qZFTbBcAJsu_EGLEtFAvUTc4Tx6fw';
   const tab=props.getProperty('SHEET_NAME')||'ผู้มีสุขภาวะพึ่งพิง';
-  if(body.action==='household_totals'){
-    if(body.spreadsheet_id!==id||body.sheet_name!=='household_totals')return json_({error:'source_mismatch'});
-    const sheet=SpreadsheetApp.openById(id).getSheetByName('household_totals');
-    if(!sheet||sheet.getSheetId()!==961755428||sheet.getLastRow()>200)return json_({error:'invalid_household_sheet'});
-    return json_({schema_version:1,spreadsheet_id:id,sheet_name:'household_totals',values:sheet.getRange(1,1,Math.max(sheet.getLastRow(),1),5).getDisplayValues()});
-  }
   // The shared secret never grants access to arbitrary caller-supplied sheets.
   if(body.spreadsheet_id!==id||body.sheet_name!==tab)return json_({error:'source_mismatch'});
   const book=SpreadsheetApp.openById(id);if(book.getSpreadsheetTimeZone()!=='Asia/Bangkok')return json_({error:'timezone_mismatch'});
