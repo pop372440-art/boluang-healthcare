@@ -505,6 +505,13 @@
 
       <!-- VIEW 3: Highland Analytics & Caregiver Workload Section -->
       <section id="viewAnalyticsSection" class="hidden m-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="village-dashboard lg:col-span-2">
+          <h2>Dashboard เทศบาลตำบลบ่อหลวง</h2>
+          <div class="house-search"><label>มุมมอง <select id="villageDashboardMode"><option value="health">สุขภาพรายหมู่บ้าน</option><option value="households">ครัวเรือน</option></select></label>
+          <div id="householdControls" hidden><label>นำเข้า CSV จากแท็บ household_totals <input type="file" id="householdCsv" accept=".csv,text/csv"></label>
+          <a href="./household_totals.csv" download>ดาวน์โหลดแม่แบบ</a> · <label>รอบข้อมูล <select id="householdRound" disabled></select></label></div></div>
+          <p id="villageDashboardStatus" role="status"></p><div id="villageDashboardCards"></div>
+        </div>
         <div class="bg-white rounded-xl border border-slate-200/90 p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
           <h3 class="text-sm font-semibold text-slate-800 mb-1">จำนวนผู้รับบริการแยกกลุ่มรายหมู่บ้าน</h3>
           <p class="text-xs text-slate-400 mb-4">จำแนกตามหมู่บ้านในเขตเทศบาลตำบลบ่อหลวง เพื่อวางแผนจัดสรรทีมผู้ดูแลและ อสม.</p>

@@ -23,3 +23,8 @@ body.map-focus .house-tabs{display:none}
 .satellite-key,#satelliteStatus:not(:empty){margin-top:.45rem;font-size:.85rem}
 .staff-satellite:not(.map-focus) #mapCanvasFrame{height:68vh;min-height:440px}
 @media(max-width:767px){#viewMapSection>.satellite-search{min-height:0}.satellite-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.satellite-actions output{margin-inline-start:0}}
+.village-dashboard{padding:1rem;border:1px solid #d6e1dc;border-radius:12px;background:white}
+.village-dashboard h2{font-size:1.3rem;font-weight:700}
+#villageDashboardCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:.7rem;margin-top:.8rem}
+#villageDashboardCards article{border:1px solid #d9e4df;border-top:4px solid;padding:.85rem;border-radius:8px;overflow-wrap:anywhere}
+#villageDashboardCards button{min-height:44px;color:#146452;text-decoration:underline}
