@@ -1,3 +1,4 @@
+import {mountMapFocus} from './lib/map-focus.mjs';
 import {interfaceAccess,emptyState,connectionPresentation,toggleAllGroups,resetFilters,sessionDescription} from './lib/interface.mjs';
 import {mountHealthUnitLayer} from './lib/health-units.mjs';
 import {syncStatus} from './lib/telehealth-status.mjs';
@@ -91,6 +92,7 @@ async function requestApi(path, options={}) {
       villageBoundaryLayer = L.layerGroup().addTo(mapInstance);
       markersLayerGroup = L.layerGroup().addTo(mapInstance);
       healthUnitOverlay=mountHealthUnitLayer({L,map:mapInstance,checkbox:document.getElementById('toggleHealthUnitsChk')});
+      mountMapFocus({doc:document,win:window,map:mapInstance});
 
       // โหลดไฟล์ขอบเขตตำบล (boluang.json) และขอบเขตหมู่บ้าน (block.json) อัตโนมัติเมื่อวางไว้ในโฟลเดอร์เดียวกัน
       loadGeoJsonFromUrl('./boluang.json', 'tambon');
@@ -331,7 +333,7 @@ async function requestApi(path, options={}) {
     // ============================================================================
     function renderSyncStatus(){
       let panel=document.getElementById('telehealthSyncStatus');
-      if(!panel){panel=document.createElement('p');panel.id='telehealthSyncStatus';panel.className='px-4 py-2 text-xs text-slate-600 bg-white border-b border-slate-200';panel.setAttribute('role','status');panel.setAttribute('aria-live','polite');document.querySelector('main').prepend(panel);}
+      if(!panel){panel=document.createElement('p');panel.id='telehealthSyncStatus';panel.className='px-4 py-2 text-xs text-slate-600 bg-white border-b border-slate-200';panel.setAttribute('role','status');panel.setAttribute('aria-live','polite');document.getElementById('mapContextControls').prepend(panel);}
       const summary=summarize(patientsData.map(toRawPatient),boundaryData);
       const detail=syncStatus({phase:dataEvidence.phase,source:dataEvidence.source,syncedAt,total:patientsData.length,visible:getFilteredPatients().length,unknown:summary.UNKNOWN,unclassified:patientsData.filter(p=>p.group==='ไม่ระบุ').length,linkage:dataEvidence.linkage});
       panel.replaceChildren();const text=document.createElement('span');
