@@ -7,8 +7,9 @@ test('village summary counts records, valid coordinates and unknown house number
 test('pagination clamps after filters or reload shrink a result set',()=>{assert.equal(pageRecord(rows,999).record.id,'c');assert.equal(pageRecord(rows,-2).record.id,'a');assert.equal(pageRecord([],5).record,null);});
 function documentStub(){
  const elements=[];
- function el(tag){const n={tag,textContent:'',children:[],className:'',listeners:{},append(child){this.children.push(child);},replaceChildren(){this.children=[];},addEventListener(event,fn){this.listeners[event]=fn;},remove(){this.removed=true;}};elements.push(n);return n;}
- const root=el('root');return {root,elements,createElement:el,getElementById(){return root;}};
+ const doc={elements,createElement:el,getElementById(){return this.root;}};
+ function el(tag){const n={tag,ownerDocument:doc,textContent:'',children:[],className:'',listeners:{},append(child){this.children.push(child);},replaceChildren(){this.children=[];},addEventListener(event,fn){this.listeners[event]=fn;},remove(){this.removed=true;},setAttribute(k,v){this[k]=v;}};if(tag==='img')Object.assign(n,{naturalWidth:640,naturalHeight:480,decode:async()=>{}});if(tag==='canvas')n.getContext=()=>({drawImage(){}});elements.push(n);return n;}
+ doc.root=el('root');return doc;
 }
 function descendants(node){return [node,...node.children.flatMap(descendants)];}
 function render(options={}){const doc=documentStub();const selected=renderHouseDirectory({doc,scope:{role:'admin'},rows,masked:false,onPage(){},...options});return {selected,nodes:descendants(doc.root),doc};}
@@ -58,6 +59,8 @@ test('image preview prioritizes Street View and only falls back to the sheet pho
  streetResponse=new Response(null,{status:404});
  doc=preview();await flush();
  images=doc.elements.filter(n=>n.tag==='img');assert.deepEqual(images.map(n=>n.src),[photo]);
+ assert.ok(descendants(doc.root).every(n=>n.tag!=='img'));
+ assert.ok(descendants(doc.root).some(n=>n.tag==='canvas'&&n['aria-label'].includes('เบลอทั้งภาพ')));
  doc=preview({masked:true,query:'12/1',locationVillage:'1',locationRows:[row]});
  await flush();
  assert.equal(doc.elements.filter(n=>n.tag==='img').length,0);
