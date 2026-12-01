@@ -22,7 +22,7 @@ function renderDirectory(){
   query:!privacyEnabled||houseLocationVillage===appState.villageFilter?houseQuery:'',
   locationRows:admin?patientsData:[],locationVillage:houseLocationVillage,
   selectedId:directorySelectedId,index:directoryIndex,masked:privacyEnabled,phase:dataEvidence.phase,
-  onPage(index){directoryIndex=index;directorySelectedId=null;renderDirectory();},onDetails:openPatientModal
+  onPage(index){directoryIndex=index;directorySelectedId=null;renderDirectory();}
  });
 }
 const dataEvidence={source:null,linkage:null,phase:'loading',boundary:'loading',authorized:false,masking:true};
@@ -45,7 +45,7 @@ function updateAccessControls(){
    ? (access.admin
      ? 'โหมดปกปิด: เลือกหมู่บ้านและกรอกบ้านเลขที่เพื่อดูเฉพาะตำแหน่ง · ผลค้นตำแหน่งไม่อิงตัวกรองสุขภาพ'
      : 'โหมดปกปิดแสดงเฉพาะยอดตามหมู่บ้าน ใช้ตัวกรองเพื่อดูภาพรวม')
-   : 'เลขที่บ้านอาจซ้ำกันต่างหมู่ ควรเลือกหมู่บ้านด้วย · เปิดข้อมูลรายบุคคลเมื่อจำเป็นต่อการปฏิบัติงาน';
+   : 'เลขที่บ้านอาจซ้ำกันต่างหมู่ ควรเลือกหมู่บ้านด้วย · หน้านี้แสดงเฉพาะข้อมูลสำหรับค้นหาตำแหน่งบ้าน';
  document.getElementById('satelliteMapKey').textContent=privacyEnabled
    ? 'โหมดปกปิด: ซ่อนหมุดบ้านผู้รับบริการ · เปิดดูขอบเขตและหน่วยบริการได้'
    : 'หมุดผู้รับบริการใช้สีตามหมู่บ้าน · หน่วยบริการใช้สัญลักษณ์เดิม';

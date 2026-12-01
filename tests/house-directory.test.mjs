@@ -11,7 +11,7 @@ function documentStub(){
  const root=el('root');return {root,elements,createElement:el,getElementById(){return root;}};
 }
 function descendants(node){return [node,...node.children.flatMap(descendants)];}
-function render(options={}){const doc=documentStub();const selected=renderHouseDirectory({doc,scope:{role:'admin'},rows,masked:false,onPage(){},onDetails(){},...options});return {selected,nodes:descendants(doc.root),doc};}
+function render(options={}){const doc=documentStub();const selected=renderHouseDirectory({doc,scope:{role:'admin'},rows,masked:false,onPage(){},...options});return {selected,nodes:descendants(doc.root),doc};}
 test('public and failed-load states never render any patient or navigation',()=>{for(const options of [{scope:null},{phase:'error'},{phase:'loading'},{scope:{role:'unknown'}}]){const {nodes,selected}=render(options);assert.equal(selected,null);assert.ok(nodes.every(n=>!['a','img'].includes(n.tag)));assert.ok(nodes.every(n=>!n.textContent.includes('PRIVATE_NAME')));}});
 test('masked viewer sees village totals even when given a house query',()=>{
  const {nodes,selected}=render({scope:{role:'viewer'},masked:true,query:'12/1',locationRows:rows,locationVillage:'1',selectedId:'a',index:1});
@@ -35,4 +35,10 @@ test('masked admin can request one house in one village and sees location only',
  assert.ok(render({...options,locationVillage:'ALL'}).nodes.every(n=>n.tag!=='a'));
 });
 test('Admin navigation uses actual valid coordinates; other roles gain no new exact-location access',()=>{const admin=render();assert.equal(admin.nodes.filter(n=>n.tag==='a').length,3);assert.ok(admin.nodes.some(n=>n.href?.includes('destination=18.1%2C98.3')));const viewer=render({scope:{role:'viewer'}});assert.equal(viewer.nodes.filter(n=>n.tag==='a').length,0);const invalid=render({rows:[rows[1]]});assert.equal(invalid.nodes.filter(n=>n.tag==='a').length,0);});
-test('selection survives refresh; paging and detail buttons identify the displayed record',()=>{let page,detail;const result=render({selectedId:'b',onPage:i=>page=i,onDetails:id=>detail=id});assert.equal(result.selected,'b');result.nodes.find(n=>n.textContent==='ถัดไป').listeners.click();assert.equal(page,2);result.nodes.find(n=>n.textContent==='ดูรายละเอียดและประวัติผลตรวจ').listeners.click();assert.equal(detail,'b');});
+test('directory omits names, photos, full addresses and clinical details even with masking off',()=>{
+ const {nodes}=render();
+ assert.ok(nodes.every(n=>n.tag!=='img'&&!/PRIVATE_NAME|ผู้ป่วยติดเตียง|๑๒|ประวัติผลตรวจ/.test(n.textContent)));
+ assert.equal(nodes.filter(n=>n.textContent.includes('บ้านเลขที่ 12/1')).length,1);
+ assert.ok(nodes.some(n=>n.textContent==='เปิด Street View'));
+});
+test('selection survives refresh and paging follows the displayed record',()=>{let page;const result=render({selectedId:'b',onPage:i=>page=i});assert.equal(result.selected,'b');result.nodes.find(n=>n.textContent==='ถัดไป').listeners.click();assert.equal(page,2);});
