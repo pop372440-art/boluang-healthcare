@@ -212,8 +212,15 @@ async function requestApi(path, options={}) {
           featureIndex++;
           const p = (feature && feature.properties) ? feature.properties : {};
           if (isTambon) {
-            const tamName = p.TAM_NAM_T || p.TAMBON_T || p.NAME || 'ตำบลบ่อหลวง (13 หมู่บ้าน)';
-            layer.bindPopup(formatGeoPropertiesPopup(p, `ขอบเขตตำบล: ${tamName}`));
+            const isBoLuang = String(p.tam_code ?? '').trim() === '501604';
+            const tamName = [p.tam_th, p.TAM_NAM_T, p.TAMBON_T, p.NAME]
+              .find(value => typeof value === 'string' && value.trim())?.trim().replace(/^ตำบล\s*/, '');
+            const title = tamName ? `ตำบล${tamName}` : 'ขอบเขตตำบล';
+            layer.bindPopup(formatGeoPropertiesPopup({
+              'อำเภอ': typeof p.amp_th === 'string' ? p.amp_th.trim() : '',
+              'จังหวัด': typeof p.pro_th === 'string' ? p.pro_th.trim() : '',
+              'พื้นที่ครอบคลุม': isBoLuang ? `${BO_LUANG_13_VILLAGES.length} หมู่บ้าน` : ''
+            }, title));
             return;
           }
 
