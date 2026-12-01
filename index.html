@@ -146,6 +146,7 @@
                 </svg>
                 <span>แผนที่หน่วยบริการ</span>
               </button>
+              <button type="button" data-nav="directory" data-access="staff" hidden class="nav-tab-btn w-full text-left px-3 py-2 rounded-lg font-medium text-slate-600 border border-transparent hover:bg-slate-50">สืบค้นบ้านผู้รับบริการ</button>
               <button type="button" data-nav="summary" data-access="staff" hidden class="nav-tab-btn w-full text-left px-3 py-2 rounded-lg font-medium text-slate-600 border border-transparent hover:bg-slate-50 hover:text-slate-900 transition flex items-center gap-2.5">
                 <svg class="w-4 h-4 text-slate-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
@@ -420,6 +421,17 @@
       </section>
 
       <!-- VIEW 2: Patient Summary & Vital Signs Table Section -->
+      <section id="viewHouseDirectorySection" class="hidden m-4 bg-white rounded-xl border border-slate-200 p-4">
+        <h1 class="text-xl font-semibold">สืบค้นบ้านผู้รับบริการ · บ่อหลวงดูแลกัน</h1>
+        <p class="my-2 text-slate-600">ใช้ทะเบียนตามสิทธิ์และตัวกรองกลุ่ม หมู่บ้าน หน่วยบริการ และผลคัดกรองเดียวกับแผนที่</p>
+        <div class="flex flex-wrap items-center gap-3 my-4">
+          <label for="houseNumberSearch">บ้านเลขที่ (ตรงตัว)</label>
+          <input id="houseNumberSearch" type="text" placeholder="เช่น 12/1" autocomplete="off" class="border rounded-lg px-3 py-2" />
+          <button id="clearHouseSearch" type="button" class="border rounded-lg px-3 py-2">ล้างบ้านเลขที่</button>
+        </div>
+        <p class="text-sm text-slate-600 mb-3">เลขที่บ้านอาจซ้ำกันต่างหมู่ ควรเลือกหมู่บ้านด้วย · เปิดข้อมูลส่วนบุคคลตามสิทธิ์เมื่อจำเป็นต่อการปฏิบัติงาน</p>
+        <div id="houseDirectoryResults" aria-live="polite"></div>
+      </section>
       <section id="viewSummarySection" class="hidden m-4 bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.03)] overflow-hidden">
         <div class="px-5 py-3.5 bg-slate-50/60 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
           <div>

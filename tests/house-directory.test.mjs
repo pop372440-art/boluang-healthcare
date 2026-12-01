@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {houseNumber,directoryRows,directoryStats,pageRecord,renderHouseDirectory} from '../lib/house-directory.mjs';
+const rows=[{id:'a',name:'PRIVATE_NAME',address:'บ้านเลขที่ ๑๒ / ๑ หมู่ 1',moo:1,lat:18.1,lng:98.3,group:'ผู้ป่วยติดเตียง',careUnit:'unit',photoUrl:'https://example.invalid/private.jpg'},{id:'b',address:'112/1 หมู่ 1',moo:1,lat:null,lng:null},{id:'c',address:'หมู่ 12 บ้านบ่อหลวง',moo:12}];
+test('exact house search supports Thai digits and slash without matching a neighbouring number',()=>{assert.equal(houseNumber(rows[0]),'12/1');assert.deepEqual(directoryRows(rows,'๑๒ / ๑').map(p=>p.id),['a']);assert.equal(directoryRows(rows,'12').length,0);assert.equal(houseNumber(rows[2]),'');assert.equal(houseNumber({address:'ถนน 12 หมู่ 1'}),'');assert.equal(houseNumber({houseNumber:'13/2',address:'unknown'}),'13/2');});
+test('village summary counts records, valid coordinates and unknown house numbers independently',()=>{const stats=directoryStats(rows);assert.equal(stats.length,13);assert.deepEqual(stats[0],{village:1,records:2,located:1,missingHouse:0});assert.equal(stats[11].missingHouse,1);});
+test('pagination clamps after filters or reload shrink a result set',()=>{assert.equal(pageRecord(rows,999).record.id,'c');assert.equal(pageRecord(rows,-2).record.id,'a');assert.equal(pageRecord([],5).record,null);});
+function documentStub(){
+ const elements=[];
+ function el(tag){const n={tag,textContent:'',children:[],className:'',listeners:{},append(child){this.children.push(child);},replaceChildren(){this.children=[];},addEventListener(event,fn){this.listeners[event]=fn;},remove(){this.removed=true;}};elements.push(n);return n;}
+ const root=el('root');return {root,elements,createElement:el,getElementById(){return root;}};
+}
+function descendants(node){return [node,...node.children.flatMap(descendants)];}
+function render(options={}){const doc=documentStub();const selected=renderHouseDirectory({doc,scope:{role:'admin'},rows,masked:false,onPage(){},onDetails(){},...options});return {selected,nodes:descendants(doc.root),doc};}
+test('public and failed-load states never render any patient or navigation',()=>{for(const options of [{scope:null},{phase:'error'},{phase:'loading'},{scope:{role:'unknown'}}]){const {nodes,selected}=render(options);assert.equal(selected,null);assert.ok(nodes.every(n=>!['a','img'].includes(n.tag)));assert.ok(nodes.every(n=>!n.textContent.includes('PRIVATE_NAME')));}});
+test('masking removes names, addresses, photos and exact-location links',()=>{const {nodes}=render({masked:true});assert.ok(nodes.every(n=>!['a','img'].includes(n.tag)));assert.ok(nodes.every(n=>!n.textContent.includes('PRIVATE_NAME')&&!n.textContent.includes('๑๒')));});
+test('Admin navigation uses actual valid coordinates; other roles gain no new exact-location access',()=>{const admin=render();assert.equal(admin.nodes.filter(n=>n.tag==='a').length,3);assert.ok(admin.nodes.some(n=>n.href?.includes('destination=18.1%2C98.3')));const viewer=render({scope:{role:'viewer'}});assert.equal(viewer.nodes.filter(n=>n.tag==='a').length,0);const invalid=render({rows:[rows[1]]});assert.equal(invalid.nodes.filter(n=>n.tag==='a').length,0);});
+test('selection survives refresh; paging and detail buttons identify the displayed record',()=>{let page,detail;const result=render({selectedId:'b',onPage:i=>page=i,onDetails:id=>detail=id});assert.equal(result.selected,'b');result.nodes.find(n=>n.textContent==='ถัดไป').listeners.click();assert.equal(page,2);result.nodes.find(n=>n.textContent==='ดูรายละเอียดและประวัติผลตรวจ').listeners.click();assert.equal(detail,'b');});
