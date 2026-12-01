@@ -14,8 +14,17 @@ let boundaryData = null, cloudSession = null, syncedAt = null, loadingPromise = 
 let privacyEnabled = true;
 let healthUnitOverlay = null;
 let satelliteHouseQuery='', selfLocation, locationRevision=0;
-let directoryIndex=0,directorySelectedId=null,houseQuery='';
-function renderDirectory(){directorySelectedId=renderHouseDirectory({doc:document,scope:cloudSession,rows:getFilteredPatients(),query:houseQuery,selectedId:directorySelectedId,index:directoryIndex,masked:privacyEnabled,phase:dataEvidence.phase,onPage(index){directoryIndex=index;directorySelectedId=null;renderDirectory();},onDetails:openPatientModal});}
+let directoryIndex=0,directorySelectedId=null,houseQuery='',houseLocationVillage='';
+function renderDirectory(){
+ const admin=interfaceAccess(cloudSession).admin;
+ directorySelectedId=renderHouseDirectory({
+  doc:document,scope:cloudSession,rows:getFilteredPatients(),
+  query:!privacyEnabled||houseLocationVillage===appState.villageFilter?houseQuery:'',
+  locationRows:admin?patientsData:[],locationVillage:houseLocationVillage,
+  selectedId:directorySelectedId,index:directoryIndex,masked:privacyEnabled,phase:dataEvidence.phase,
+  onPage(index){directoryIndex=index;directorySelectedId=null;renderDirectory();},onDetails:openPatientModal
+ });
+}
 const dataEvidence={source:null,linkage:null,phase:'loading',boundary:'loading',authorized:false,masking:true};
 function refreshBlueprint(){dataEvidence.counts=summarize(getFilteredPatients().map(toRawPatient),boundaryData);dataEvidence.masking=privacyEnabled;dataEvidence.authorized=Boolean(cloudSession);renderBlueprint(document,dataEvidence);}
       function updateFieldCaptureLink(){
@@ -29,11 +38,13 @@ function updateAccessControls(){
    const input=document.getElementById(id);
    if(!input)continue;
    input.dataset.openPlaceholder ??= input.placeholder;
-   input.disabled=privacyEnabled;
-   input.placeholder=privacyEnabled?'ปิดการค้นหารายบุคคลในโหมดปกปิด':input.dataset.openPlaceholder;
+   input.disabled=privacyEnabled && !(id==='houseNumberSearch' && access.admin);
+   input.placeholder=input.disabled?'ปิดการค้นหารายบุคคลในโหมดปกปิด':input.dataset.openPlaceholder;
  }
  document.getElementById('directoryPrivacyNote').textContent=privacyEnabled
-   ? 'โหมดปกปิดแสดงเฉพาะยอดตามหมู่บ้าน ใช้ตัวกรองเพื่อดูภาพรวม · ซ่อนบ้านเลขที่ พิกัด รูปภาพ และทางลัดนำทาง'
+   ? (access.admin
+     ? 'โหมดปกปิด: เลือกหมู่บ้านและกรอกบ้านเลขที่เพื่อดูเฉพาะตำแหน่ง · ผลค้นตำแหน่งไม่อิงตัวกรองสุขภาพ'
+     : 'โหมดปกปิดแสดงเฉพาะยอดตามหมู่บ้าน ใช้ตัวกรองเพื่อดูภาพรวม')
    : 'เลขที่บ้านอาจซ้ำกันต่างหมู่ ควรเลือกหมู่บ้านด้วย · เปิดข้อมูลรายบุคคลเมื่อจำเป็นต่อการปฏิบัติงาน';
  document.getElementById('satelliteMapKey').textContent=privacyEnabled
    ? 'โหมดปกปิด: ซ่อนหมุดบ้านผู้รับบริการ · เปิดดูขอบเขตและหน่วยบริการได้'
@@ -1084,7 +1095,11 @@ async function requestApi(path, options={}) {
           selfLocation?.remove();selfLocation=L.circleMarker(point,{radius:8,color:'#fff',fillColor:'#1463df',fillOpacity:1,weight:3}).addTo(mapInstance).bindTooltip('ตำแหน่งของฉัน');mapInstance.setView(point,Math.max(mapInstance.getZoom(),15));satelliteStatus.textContent='แสดงตำแหน่งของฉันแล้ว';
         },()=>{if(revision===locationRevision)satelliteStatus.textContent='อ่านตำแหน่งไม่ได้ โปรดตรวจสิทธิ์ตำแหน่งของเบราว์เซอร์';},{timeout:10000});
       });
-      const applyHouseSearch=()=>{houseQuery=privacyEnabled?'':document.getElementById('houseNumberSearch').value;directoryIndex=0;directorySelectedId=null;villageSelect.value=houseVillage.value;villageSelect.dispatchEvent(new Event('change'));};
+      const applyHouseSearch=()=>{
+        houseQuery=privacyEnabled&&!interfaceAccess(cloudSession).admin?'':document.getElementById('houseNumberSearch').value.trim();
+        houseLocationVillage=houseVillage.value;
+        directoryIndex=0;directorySelectedId=null;villageSelect.value=houseVillage.value;villageSelect.dispatchEvent(new Event('change'));
+      };
       document.getElementById('houseSearchForm').addEventListener('submit',event=>{event.preventDefault();applyHouseSearch();});
       document.getElementById('houseRefresh').addEventListener('click',()=>syncFromLiveCloud(false));
       document.getElementById('houseSatelliteTab').addEventListener('click',()=>document.querySelector('[data-map-mode="satellite"]').click());
