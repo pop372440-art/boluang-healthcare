@@ -692,6 +692,7 @@ async function requestApi(path, options={}) {
     let villageChartInstance = null;
     let riskChartInstance = null;
 
+    const householdSnapshot=new Map([261,169,277,408,448,633,438,204,92,355,174,481,99].map((count,i)=>[i+1,{count,source:'Google Sheets · household_totals'}]));
     let importedHouseholds=new Map(),householdError='',importRevision=0;
     function renderVillageDashboard(){
       const root=document.getElementById('villageDashboardCards'),status=document.getElementById('villageDashboardStatus');
@@ -700,11 +701,11 @@ async function requestApi(path, options={}) {
       const households=document.getElementById('villageDashboardMode').value==='households';
       document.getElementById('householdControls').hidden=!households;
       document.querySelectorAll('#viewAnalyticsSection > :not(.village-dashboard)').forEach(el=>el.classList.toggle('hidden',households));
-      const date=document.getElementById('householdRound').value,round=importedHouseholds.get(date);
+      const date=document.getElementById('householdRound').value,round=importedHouseholds.get(date)??householdSnapshot;
       const options=[...document.getElementById('villageSelect').options].filter(o=>/^([1-9]|1[0-3])$/.test(o.value));
       const rows=getFilteredPatients(),ready=['ready','stale'].includes(dataEvidence.phase), fmt=n=>n.toLocaleString('th-TH');
       if(households){
-        status.textContent=householdError||(round?.size?`ยอดรวมจาก ${round.size}/13 หมู่ · ${fmt([...round.values()].reduce((sum,x)=>sum+x.count,0))} ครัวเรือน · ${date==='Google Sheets'?'ชีตไม่ระบุวันที่อ้างอิง':'ณ '+date}`:'ยังไม่มีข้อมูลครัวเรือน · นำเข้า CSV จาก Google Sheets');
+        status.textContent=householdError||(round?.size?`ยอดรวมจาก ${round.size}/13 หมู่ · ${fmt([...round.values()].reduce((sum,x)=>sum+x.count,0))} ครัวเรือน · ${importedHouseholds.has(date)?'ณ '+date:'อ่านจากชีต 1 ธ.ค. 2569 · ไม่อัปเดตอัตโนมัติ'}`:'ยังไม่มีข้อมูลครัวเรือน · นำเข้า CSV จาก Google Sheets');
       }else status.textContent=ready?`${dataEvidence.phase==='stale'?'ข้อมูลเดิม · ':''}${fmt(rows.length)} รายการตามตัวกรอง · ${fmt(rows.filter(p=>validCoordinates(toRawPatient(p))).length)} มีพิกัด · ไม่นับเป็นจำนวนคนไม่ซ้ำ`:'ยังไม่มีข้อมูลสุขภาพที่โหลดสำเร็จ';
       const colors=['#e34b42','#ffa032','#f6db22','#9acc42','#3aac65','#20afab','#1ca6eb','#435bcc','#894cc5','#da4ea7','#aa7442','#96252c','#53765d'];
       for(const option of options){
@@ -816,21 +817,6 @@ async function requestApi(path, options={}) {
       const clock=()=>document.getElementById('liveClockText').textContent=thaiTime(new Date().toISOString());clock();setInterval(clock,60000);
       try{localStorage.removeItem('boluang_cloud_cfg');}catch{}
       for(const id of ['villageDashboardMode','householdRound'])document.getElementById(id).addEventListener('change',renderVillageDashboard);
-      async function loadHouseholds(){
-        if(!interfaceAccess(cloudSession).staff)return;
-        const revision=++importRevision;
-        householdError='กำลังโหลดข้อมูลจาก Google Sheets…';renderVillageDashboard();
-        try{
-          const data=await requestApi('/api/households');
-          if(revision!==importRevision||!interfaceAccess(cloudSession).staff)return;
-          importedHouseholds=new Map([['Google Sheets',new Map(data.villages.map(v=>[v.moo,v]))]]);
-          const select=document.getElementById('householdRound'),option=document.createElement('option');
-          option.value='Google Sheets';option.textContent='ข้อมูลในชีตล่าสุด';select.replaceChildren(option);select.disabled=false;householdError='';
-        }catch(e){if(revision!==importRevision)return;householdError=e.message;}
-        renderVillageDashboard();
-      }
-      document.getElementById('householdRefresh').addEventListener('click',loadHouseholds);
-      document.getElementById('villageDashboardMode').addEventListener('change',event=>{if(event.target.value==='households'&&!importedHouseholds.size)loadHouseholds();});
       document.getElementById('householdCsv').addEventListener('change',async event=>{
         const file=event.target.files[0];if(!file||!interfaceAccess(cloudSession).staff)return;
         const revision=++importRevision;
