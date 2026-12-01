@@ -758,6 +758,7 @@ async function requestApi(path, options={}) {
       renderSummaryTable();
       if(villageChartInstance||riskChartInstance)initCharts();
       refreshBlueprint();
+      const houseVillage=document.getElementById('houseVillage');if(houseVillage)houseVillage.value=appState.villageFilter;
       renderDirectory();
     }
 
@@ -807,6 +808,7 @@ async function requestApi(path, options={}) {
           const target = btn.getAttribute('data-nav');
           const access=interfaceAccess(cloudSession);if(['directory','summary','analytics'].includes(target)&&!access.staff)return window.location.assign('/login');if(target==='sheets'&&!access.admin)return showToast('เมนูนี้สำหรับผู้ดูแลระบบ');
           appState.activeNav = target;updateAccessControls();
+          document.querySelectorAll('.house-tabs button').forEach(tab=>{if(tab.dataset.nav===target)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');});
           refreshBlueprint();
 
           document.querySelectorAll('.nav-tab-btn').forEach((b) => {
@@ -887,7 +889,12 @@ async function requestApi(path, options={}) {
         showToast(appState.selectedGroups===null?'แสดงทุกกลุ่มแล้ว':'แสดงเฉพาะผู้ป่วยติดเตียงแล้ว');
       });
 
-      document.getElementById('houseNumberSearch').addEventListener('input',event=>{houseQuery=event.target.value;directoryIndex=0;directorySelectedId=null;renderDirectory();});
+      const houseVillage=document.getElementById('houseVillage'), villageSelect=document.getElementById('villageSelect');
+      for(const option of villageSelect.options)houseVillage.append(option.cloneNode(true));
+      const applyHouseSearch=()=>{houseQuery=document.getElementById('houseNumberSearch').value;directoryIndex=0;directorySelectedId=null;villageSelect.value=houseVillage.value;villageSelect.dispatchEvent(new Event('change'));};
+      document.getElementById('houseSearchForm').addEventListener('submit',event=>{event.preventDefault();applyHouseSearch();});
+      document.getElementById('houseRefresh').addEventListener('click',()=>syncFromLiveCloud(false));
+      document.getElementById('houseSatelliteTab').addEventListener('click',()=>document.querySelector('[data-map-mode="satellite"]').click());
       document.getElementById('clearHouseSearch').addEventListener('click',()=>{houseQuery='';directoryIndex=0;directorySelectedId=null;document.getElementById('houseNumberSearch').value='';renderDirectory();});
 
       // Search Input
