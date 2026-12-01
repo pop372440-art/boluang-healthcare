@@ -2,6 +2,7 @@
 body.map-focus { overflow: hidden !important; }
 body.map-focus #viewMapSection { position: fixed; inset: 0; z-index: 40; padding: 0; }
 body.map-focus #mapCanvasFrame { width: 100%; height: 100vh !important; height: 100dvh !important; min-height: 0 !important; border: 0; border-radius: 0; }
+body.map-focus .map-layer-controls { top: 64px !important; }
 body.map-focus > footer, body.map-focus #mapFocusToggle { display: none !important; }
 body.map-focus #appTopBar {
   position: fixed !important; inset: 0 0 auto; width: 100%; z-index: 75;
