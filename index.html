@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/map-focus.css" />
   <style>
     body {
       font-family: 'Sarabun', 'Inter', sans-serif;
@@ -60,7 +61,7 @@
 <body class="min-h-screen flex flex-col antialiased selection:bg-slate-800 selection:text-white">
 
   <!-- Minimal Line Top Header Bar with Soft Border -->
-  <header class="h-14 bg-white/95 backdrop-blur border-b border-slate-200/90 text-slate-800 flex items-center justify-between pr-4 sm:pr-6 sticky top-0 z-30">
+  <header id="appTopBar" class="h-14 bg-white/95 backdrop-blur border-b border-slate-200/90 text-slate-800 flex items-center justify-between pr-4 sm:pr-6 sticky top-0 z-30">
     <!-- Left Brand Box -->
     <div class="w-52 sm:w-60 h-full bg-slate-50/70 flex items-center justify-between px-4 border-r border-slate-200/90 shrink-0">
       <div class="flex items-center gap-2.5">
@@ -104,7 +105,7 @@
   <div class="flex-1 flex flex-col lg:flex-row w-full">
 
     <!-- Minimal Line Left Sidebar with Soft Borders -->
-    <aside class="w-full lg:w-60 shrink-0 bg-white border-r border-slate-200/90 flex flex-col justify-between select-none">
+    <aside id="appSidebar" class="w-full lg:w-60 shrink-0 bg-white border-r border-slate-200/90 flex flex-col justify-between select-none">
       <div>
         <!-- Municipality Seal & Name Box -->
         <div class="px-5 pt-6 pb-5 flex flex-col items-center text-center border-b border-slate-200/80 bg-slate-50/40">
@@ -260,6 +261,7 @@
     <main class="flex-1 flex flex-col min-w-0 bg-[#f8fafc]">
 
       <!-- 5 Top KPI Summary Cards (Minimal Line + Soft Borders) -->
+      <div id="mapContextControls">
       <section aria-label="สรุปสถิติผู้รับการตรวจ" data-access="staff" hidden class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 bg-white border-b border-slate-200/90 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80">
         <!-- Card 1: จำนวนผู้รับบริการ -->
         <button type="button" data-risk-filter="ALL" class="kpi-card text-left px-5 py-3.5 hover:bg-slate-50/70 transition flex flex-col justify-between h-28">
@@ -376,14 +378,17 @@
 
       <div id="activeFilters" data-access="staff" hidden class="px-4 py-2 text-sm" role="status"></div>
       <div id="publicMapIntro" class="px-4 py-3 bg-emerald-50 text-emerald-950">แผนที่หน่วยบริการสุขภาพในตำบลบ่อหลวง · กดหมุดเพื่อดูชื่อและนำทาง<br><a href="/login" class="underline">เจ้าหน้าที่เข้าสู่ระบบเพื่อดูทะเบียนและผลตรวจ</a></div>
+      </div><!-- /mapContextControls -->
+
       <!-- VIEW 1: Full-Width, Full-Height Interactive Map -->
       <section id="viewMapSection" class="flex-1 relative bg-[#f8fafc] p-3 flex flex-col">
-        <div class="relative w-full flex-1 min-h-[580px] h-[calc(100vh-235px)] rounded-xl overflow-hidden border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+        <div id="mapCanvasFrame" class="relative w-full flex-1 min-h-[580px] h-[calc(100vh-235px)] rounded-xl overflow-hidden border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
 
           <!-- Floating Top-Left [ แผนที่ | ดาวเทียม ] Minimal Control -->
           <div class="absolute top-3 left-3 z-20 inline-flex rounded-lg bg-white/95 backdrop-blur shadow-sm border border-slate-200/90 overflow-hidden divide-x divide-slate-200/80">
             <button type="button" data-map-mode="street" class="map-mode-btn px-3.5 py-1.5 text-xs font-semibold bg-slate-100/90 text-slate-900 transition">แผนที่</button>
             <button type="button" data-map-mode="satellite" class="map-mode-btn px-3.5 py-1.5 text-xs font-medium bg-white text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition">ดาวเทียม</button>
+            <button type="button" id="mapFocusToggle" aria-pressed="false" aria-controls="appTopBar appSidebar mapContextControls" class="px-3.5 py-1.5 text-xs font-medium bg-white text-slate-700 hover:bg-slate-50" title="ขยายแผนที่เต็มพื้นที่หน้าต่าง และซ่อนเมนูอัตโนมัติ">⛶ แผนที่เต็มจอ</button>
           </div>
 
           <!-- Floating Top-Right Boundary Layer Checkboxes -->
@@ -494,6 +499,15 @@
     <div>กองสาธารณสุขและสิ่งแวดล้อม เทศบาลตำบลบ่อหลวง โทร. 053-963-085</div>
     <div>&copy; 2026 เทศบาลตำบลบ่อหลวง อำเภอฮอด จังหวัดเชียงใหม่</div>
   </footer>
+
+  <div id="mapFocusControls" hidden aria-label="เครื่องมือแผนที่เต็มจอ">
+    <div id="mapTopEdge" class="map-focus-edge map-focus-edge-top" aria-hidden="true"></div>
+    <div id="mapLeftEdge" class="map-focus-edge map-focus-edge-left" aria-hidden="true"></div>
+    <button id="mapTopMenuBtn" type="button" class="map-focus-handle map-focus-top-handle" aria-controls="appTopBar mapContextControls" aria-expanded="false">เครื่องมือด้านบน ▾</button>
+    <button id="mapSideMenuBtn" type="button" class="map-focus-handle map-focus-side-handle" aria-controls="appSidebar" aria-expanded="false">เมนู ▸</button>
+    <button id="exitMapFocusBtn" type="button" class="map-focus-handle map-focus-exit" title="ออกจากแผนที่เต็มจอ (Esc)">ออกจากเต็มจอ <span aria-hidden="true">⛶</span></button>
+    <p id="mapFocusHint" class="map-focus-hint" role="status" aria-live="polite">ชี้ขอบบนหรือขอบซ้ายเพื่อเปิดเมนู · ใช้ปุ่มเมนูบนมือถือ · กด Esc เพื่อออก</p>
+  </div>
 
   <!-- MODAL 1: Patient Latest Vital Signs History Modal (Minimal Line + Soft Borders) -->
   <div id="patientDetailModal" role="dialog" aria-modal="true" aria-label="รายละเอียดผู้รับบริการ" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4 overflow-y-auto">

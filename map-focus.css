@@ -1,0 +1,70 @@
+/* Viewport-wide map; existing menus become overlays only while explicitly enabled. */
+body.map-focus { overflow: hidden !important; }
+body.map-focus #viewMapSection { position: fixed; inset: 0; z-index: 40; padding: 0; }
+body.map-focus #mapCanvasFrame { width: 100%; height: 100vh !important; height: 100dvh !important; min-height: 0 !important; border: 0; border-radius: 0; }
+body.map-focus .map-layer-controls { top: 64px !important; }
+body.map-focus > footer, body.map-focus #mapFocusToggle { display: none !important; }
+body.map-focus #appTopBar {
+  position: fixed !important; inset: 0 0 auto; width: 100%; z-index: 75;
+  background: #fff; padding-right: 160px; margin: 0;
+  transform: translateY(-100%); visibility: hidden; opacity: 0;
+  transition: transform .22s ease, opacity .18s ease, visibility .22s;
+}
+body.map-focus #mapContextControls {
+  position: fixed; top: var(--map-top-height, 80px); left: 0; right: 0; z-index: 70;
+  max-height: min(55vh, 520px); overflow: auto; overscroll-behavior: contain;
+  background: #fff; border-bottom: 1px solid #cbd5e1; box-shadow: 0 12px 24px #0f172a14;
+  transform: translateY(calc(-100% - var(--map-top-height, 80px)));
+  visibility: hidden; opacity: 0;
+  transition: transform .22s ease, opacity .18s ease, visibility .22s;
+}
+body.map-focus.map-top-open #appTopBar,
+body.map-focus.map-top-open #mapContextControls { transform: translateY(0); visibility: visible; opacity: 1; }
+body.map-focus #appSidebar {
+  position: fixed; inset: 0 auto 0 0; z-index: 80; width: min(300px, calc(100vw - 52px));
+  height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain;
+  background: #fff; box-shadow: 12px 0 28px #0f172a1a;
+  transform: translateX(-100%); visibility: hidden;
+  transition: transform .22s ease, visibility .22s;
+}
+body.map-focus.map-side-open #appSidebar { transform: translateX(0); visibility: visible; }
+body.map-focus > [role="dialog"] { z-index: 120; }
+.map-focus-edge { position: fixed; z-index: 85; }
+.map-focus-edge-top { inset: 0 164px auto 14px; height: 12px; }
+.map-focus-edge-left { inset: 64px auto 40px 0; width: 12px; }
+.map-focus-handle {
+  position: fixed; z-index: 90; min-height: 40px; padding: 8px 12px;
+  border: 1px solid #cbd5e1; border-radius: 8px; background: #fffffff2; color: #334155;
+  font: 600 14px/1.5 'Sarabun', sans-serif; box-shadow: 0 2px 8px #0f172a12; cursor: pointer;
+}
+.map-focus-handle:hover { background: #f1f5f9; }
+.map-focus-top-handle { top: 12px; left: 50%; transform: translateX(-50%); }
+.map-focus-side-handle { top: 50%; left: 8px; }
+.map-focus-exit { top: 12px; right: 12px; }
+body.map-top-open .map-focus-top-handle { top: auto; bottom: 12px; }
+body.map-side-open .map-focus-side-handle { left: min(308px, calc(100vw - 44px)); padding: 8px; }
+.map-focus-hint {
+  position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 60;
+  max-width: min(540px, calc(100vw - 32px)); margin: 0; padding: 6px 12px;
+  border: 1px solid #e2e8f0; border-radius: 8px; background: #fffffff0; color: #475569;
+  font: 13px/1.5 'Sarabun', sans-serif; text-align: center; pointer-events: none;
+}
+body.map-top-open .map-focus-hint { display: none; }
+@media (max-width: 767px) {
+  body.map-focus #appTopBar { padding-right: 12px; padding-top: 62px; }
+  body.map-focus #mapContextControls { max-height: 48dvh; }
+  .map-focus-top-handle { left: 12px; transform: none; }
+  body.map-focus .map-layer-controls { top: 66px !important; }
+  body.map-focus .leaflet-top.leaflet-left { top: 120px !important; }
+  .map-focus-hint { bottom: 30px; font-size: 12px; }
+  body.map-top-open .map-focus-top-handle { top: 12px; bottom: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.map-focus #appTopBar, body.map-focus #mapContextControls,
+  body.map-focus #appSidebar { transition: none; }
+}
+@media (max-width: 767px) {
+  .map-focus-top-handle, .map-focus-exit { box-sizing: border-box; width: calc(50% - 18px); padding: 8px 6px; font-size: 13px; }
+  body.map-side-open .map-focus-side-handle { left: auto; right: 6px; width: 40px; font-size: 0; }
+  body.map-side-open .map-focus-side-handle::after { content: '‹'; font-size: 24px; line-height: 1; }
+}
