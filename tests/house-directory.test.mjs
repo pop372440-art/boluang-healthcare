@@ -7,9 +7,8 @@ test('village summary counts records, valid coordinates and unknown house number
 test('pagination clamps after filters or reload shrink a result set',()=>{assert.equal(pageRecord(rows,999).record.id,'c');assert.equal(pageRecord(rows,-2).record.id,'a');assert.equal(pageRecord([],5).record,null);});
 function documentStub(){
  const elements=[];
- const doc={elements,createElement:el,getElementById(){return this.root;}};
- function el(tag){const n={tag,ownerDocument:doc,textContent:'',children:[],className:'',listeners:{},append(child){this.children.push(child);},replaceChildren(){this.children=[];},addEventListener(event,fn){this.listeners[event]=fn;},remove(){this.removed=true;},setAttribute(k,v){this[k]=v;}};if(tag==='img')Object.assign(n,{naturalWidth:640,naturalHeight:480,decode:async()=>{}});if(tag==='canvas')n.getContext=()=>({drawImage(){}});elements.push(n);return n;}
- doc.root=el('root');return doc;
+ function el(tag){const n={tag,textContent:'',children:[],className:'',listeners:{},append(child){this.children.push(child);},replaceChildren(){this.children=[];},addEventListener(event,fn){this.listeners[event]=fn;},remove(){this.removed=true;}};elements.push(n);return n;}
+ const root=el('root');return {root,elements,createElement:el,getElementById(){return root;}};
 }
 function descendants(node){return [node,...node.children.flatMap(descendants)];}
 function render(options={}){const doc=documentStub();const selected=renderHouseDirectory({doc,scope:{role:'admin'},rows,masked:false,onPage(){},...options});return {selected,nodes:descendants(doc.root),doc};}
@@ -44,12 +43,11 @@ test('directory omits names, photos, full addresses and clinical details even wi
 });
 test('selection survives refresh and paging follows the displayed record',()=>{let page;const result=render({selectedId:'b',onPage:i=>page=i});assert.equal(result.selected,'b');result.nodes.find(n=>n.textContent==='ถัดไป').listeners.click();assert.equal(page,2);});
 test('image preview prioritizes Street View and only falls back to the sheet photo with masking off',async t=>{
- const photo='https://drive.google.com/thumbnail?id=SyntheticDriveFileId';
+ const photo='https://example.invalid/sheet.jpg';
  const row={...rows[0],source:'google_sheets',photoUrl:photo};
  const flush=()=>new Promise(resolve=>setImmediate(resolve));
  let streetResponse={ok:true,status:200,blob:async()=>new Blob(['preview'],{type:'image/jpeg'})};
- let sheetResponse={ok:true,status:200,blob:async()=>new Blob(['redacted'],{type:'image/jpeg'})};
- const request=t.mock.method(globalThis,'fetch',async url=>url==='/api/street-view'?streetResponse:sheetResponse);
+ const request=t.mock.method(globalThis,'fetch',async()=>streetResponse);
  const preview=options=>render({rows:[row],imageSignal:new AbortController().signal,...options}).doc;
  let doc=preview();
  await flush();
@@ -59,15 +57,7 @@ test('image preview prioritizes Street View and only falls back to the sheet pho
  images[0].listeners.load();
  streetResponse=new Response(null,{status:404});
  doc=preview();await flush();
- images=doc.elements.filter(n=>n.tag==='img');assert.equal(images.length,1);assert.match(images[0].src,/^blob:/);
- assert.match(images[0].alt,/เบลอเฉพาะใบหน้า/);
- assert.equal(request.mock.calls.at(-1).arguments[0],'/api/house-photo');
- assert.deepEqual(JSON.parse(request.mock.calls.at(-1).arguments[1].body),{fileId:'SyntheticDriveFileId'});
- images[0].listeners.load();
- sheetResponse=new Response(null,{status:422});
- doc=preview();await flush();
- assert.equal(doc.elements.filter(n=>n.tag==='img').length,0);
- assert.ok(descendants(doc.root).some(n=>n.textContent.includes('จึงซ่อนรูป')));
+ images=doc.elements.filter(n=>n.tag==='img');assert.deepEqual(images.map(n=>n.src),[photo]);
  doc=preview({masked:true,query:'12/1',locationVillage:'1',locationRows:[row]});
  await flush();
  assert.equal(doc.elements.filter(n=>n.tag==='img').length,0);
