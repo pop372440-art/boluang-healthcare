@@ -23,8 +23,117 @@ body.map-focus .house-tabs{display:none}
 .satellite-key,#satelliteStatus:not(:empty){margin-top:.45rem;font-size:.85rem}
 .staff-satellite:not(.map-focus) #mapCanvasFrame{height:68vh;min-height:440px}
 @media(max-width:767px){#viewMapSection>.satellite-search{min-height:0}.satellite-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.satellite-actions output{margin-inline-start:0}}
-.village-dashboard{padding:1rem;border:1px solid #d6e1dc;border-radius:12px;background:white}
-.village-dashboard h2{font-size:1.3rem;font-weight:700}
-#villageDashboardCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:.7rem;margin-top:.8rem}
-#villageDashboardCards article{border:1px solid #d9e4df;border-top:4px solid;padding:.85rem;border-radius:8px;overflow-wrap:anywhere}
-#villageDashboardCards button{min-height:44px;color:#146452;text-decoration:underline}
+.village-dashboard {
+  min-width: 0;
+  padding: clamp(1rem, 2vw, 1.65rem);
+  border: 1px solid #d6e1dc;
+  border-radius: 16px;
+  background: #fff;
+  color: #172e27;
+}
+.village-dashboard h2 {font-size: clamp(1.3rem, 2.4vw, 1.75rem); font-weight: 700}
+.village-dashboard h3 {font-weight: 700}
+.village-dashboard :focus-visible {outline: 2px solid #176b53; outline-offset: 3px}
+.village-dashboard :is(p, h2, h3, h4) {margin: 0}
+.village-dashboard [hidden] {display: none !important}
+.dashboard-eyebrow {font-size: .88rem; font-weight: 700; color: #42655a}
+.dashboard-toolbar, .dashboard-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .65rem 1rem;
+}
+.dashboard-toolbar label, #householdRoundControl {display: grid; gap: .25rem; font-size: .875rem; font-weight: 600}
+.village-dashboard select, .dashboard-import summary {
+  min-height: 44px;
+  padding: .5rem .7rem;
+  border: 1px solid #c8d8d2;
+  border-radius: 8px;
+  background: #fff;
+  color: #234139;
+}
+.dashboard-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+  margin-block: 1rem 1.25rem;
+}
+.dashboard-metric {
+  display: grid;
+  align-content: space-between;
+  gap: .2rem;
+  min-width: 0;
+  padding: .8rem 1rem;
+  border: 1px solid #d9e6df;
+  border-radius: 12px;
+  background: #f3f8f5;
+}
+.dashboard-metric:first-child {background: #12533f; border-color: #12533f; color: #fff}
+.dashboard-metric:nth-child(3) {background: #f0f6fa; border-color: #dae6ed}
+.dashboard-metric-label {font-size: .9rem; font-weight: 600}
+.dashboard-value {display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .38rem; line-height: 1.2}
+.dashboard-value strong {font-size: clamp(1.5rem, 3vw, 2.15rem); font-weight: 700; font-variant-numeric: tabular-nums}
+.dashboard-value span {font-size: .86rem}
+.dashboard-section-head {padding-bottom: .7rem; border-bottom: 1px solid #e3ebe7}
+#villageDashboardStatus {font-size: .875rem; color: #4b655d; overflow-wrap: anywhere}
+#householdControls {display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; min-width: 0; max-width: 100%}
+.dashboard-import {max-width: 100%; font-size: .875rem}
+.dashboard-import summary {cursor: pointer; line-height: 1.6}
+.dashboard-import label {display: grid; gap: .2rem; margin-top: .4rem}
+.dashboard-import input {max-width: 100%; min-width: 0}
+.dashboard-import a {display: inline-flex; align-items: center; min-height: 44px; color: #12533f; text-decoration: underline}
+#householdImportError {margin-top: .65rem; color: #8b2532; font-size: .9rem}
+#villageDashboardCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: .7rem;
+  margin-top: .85rem;
+}
+.dashboard-village {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid #d9e4df;
+  border-inline-start: 4px solid var(--village-accent);
+  border-radius: 10px;
+}
+.dashboard-village-title {
+  display: flex;
+  align-items: baseline;
+  gap: .45rem;
+  min-height: 3rem;
+  padding: .65rem .75rem;
+  border-radius: 7px 9px 0 0;
+  background: #f3f7f5;
+  background: color-mix(in srgb, var(--village-accent) 10%, white);
+  font-size: .95rem;
+  font-weight: 700;
+}
+.dashboard-village-tag {flex: none; white-space: nowrap}
+.dashboard-village-name {font-weight: 600}
+.dashboard-village-body {display: flex; flex: 1; flex-direction: column; gap: .35rem; padding: .65rem .75rem .4rem}
+.dashboard-village .dashboard-value strong {font-size: 1.6rem}
+.dashboard-village-note {font-size: .85rem; color: #4b655d}
+.dashboard-map-link {
+  align-self: flex-start;
+  min-height: 44px;
+  margin-top: auto;
+  color: #12533f;
+  text-align: left;
+  font-size: .87rem;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.dashboard-map-link:hover {color: #073e2c; text-decoration-thickness: 2px}
+@media (max-width: 600px) {
+  .dashboard-metrics {grid-template-columns: repeat(2, minmax(0, 1fr))}
+  .dashboard-metric:first-child {grid-column: 1 / -1}
+  .dashboard-metric {padding: .65rem .75rem}
+  #villageDashboardCards {grid-template-columns: repeat(2, minmax(0, 1fr))}
+  .dashboard-village-title {flex-wrap: wrap; gap: .15rem .4rem}
+}
+@media (max-width: 360px) {
+  #villageDashboardCards {grid-template-columns: 1fr}
+}

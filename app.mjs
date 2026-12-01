@@ -692,29 +692,134 @@ async function requestApi(path, options={}) {
     let villageChartInstance = null;
     let riskChartInstance = null;
 
-    const householdSnapshot=new Map([261,169,277,408,448,633,438,204,92,355,174,481,99].map((count,i)=>[i+1,{count,source:'Google Sheets · household_totals'}]));
+    const householdSnapshot = new Map([261,169,277,408,448,633,438,204,92,355,174,481,99]
+      .map((count, index) => [index + 1, {count, source:'Google Sheets'}]));
+    const villageDashboardNumber = new Intl.NumberFormat('th-TH');
+    const villageDashboardDate = new Intl.DateTimeFormat('th-TH', {dateStyle:'medium', timeZone:'UTC'});
+    const villageDashboardColors = ['#da5148','#d77719','#a17908','#648c2b','#287d49','#208580','#166b97','#405bc1','#8546a9','#b53b86','#946233','#a13036','#53765d'];
     let importedHouseholds=new Map(),householdError='',importRevision=0;
-    function renderVillageDashboard(){
-      const root=document.getElementById('villageDashboardCards'),status=document.getElementById('villageDashboardStatus');
-      root.replaceChildren();status.textContent='';
-      if(!interfaceAccess(cloudSession).staff){importRevision++;importedHouseholds.clear();householdError='';return;}
-      const households=document.getElementById('villageDashboardMode').value==='households';
-      document.getElementById('householdControls').hidden=!households;
-      document.querySelectorAll('#viewAnalyticsSection > :not(.village-dashboard)').forEach(el=>el.classList.toggle('hidden',households));
-      const date=document.getElementById('householdRound').value,round=importedHouseholds.get(date)??householdSnapshot;
-      const options=[...document.getElementById('villageSelect').options].filter(o=>/^([1-9]|1[0-3])$/.test(o.value));
-      const rows=getFilteredPatients(),ready=['ready','stale'].includes(dataEvidence.phase), fmt=n=>n.toLocaleString('th-TH');
-      if(households){
-        status.textContent=householdError||(round?.size?`ยอดรวมจาก ${round.size}/13 หมู่ · ${fmt([...round.values()].reduce((sum,x)=>sum+x.count,0))} ครัวเรือน · ${importedHouseholds.has(date)?'ณ '+date:'อ่านจากชีต 1 ธ.ค. 2569 · ไม่อัปเดตอัตโนมัติ'}`:'ยังไม่มีข้อมูลครัวเรือน · นำเข้า CSV จาก Google Sheets');
-      }else status.textContent=ready?`${dataEvidence.phase==='stale'?'ข้อมูลเดิม · ':''}${fmt(rows.length)} รายการตามตัวกรอง · ${fmt(rows.filter(p=>validCoordinates(toRawPatient(p))).length)} มีพิกัด · ไม่นับเป็นจำนวนคนไม่ซ้ำ`:'ยังไม่มีข้อมูลสุขภาพที่โหลดสำเร็จ';
-      const colors=['#e34b42','#ffa032','#f6db22','#9acc42','#3aac65','#20afab','#1ca6eb','#435bcc','#894cc5','#da4ea7','#aa7442','#96252c','#53765d'];
-      for(const option of options){
-        const moo=Number(option.value),record=round?.get(moo),allowed=cloudSession.role==='admin'||cloudSession.villages?.includes(moo);
-        const villageRows=rows.filter(p=>Number(p.moo)===moo),pins=villageRows.filter(p=>validCoordinates(toRawPatient(p))).length;
-        const card=document.createElement('article');card.style.borderTopColor=colors[moo-1];
-        const title=document.createElement('h3');title.textContent=option.textContent;card.append(title);
-        const value=document.createElement('p');value.textContent=households?(record?`${fmt(record.count)} ครัวเรือน · ${record.men===undefined?'':`ชาย ${fmt(record.men)} · หญิง ${fmt(record.women)} คน · `}${record.source}`:'ยังไม่มีข้อมูล'):!allowed?'อยู่นอกขอบเขตบัญชี':!ready?'ยังไม่มีข้อมูล':appState.villageFilter!=='ALL'&&appState.villageFilter!==option.value?'ไม่ได้เลือกหมู่นี้':`${fmt(villageRows.length)} รายการ · มีพิกัด ${fmt(pins)} · ขาดพิกัด ${fmt(villageRows.length-pins)}`;card.append(value);
-        if(allowed){const b=document.createElement('button');b.type='button';b.textContent='ดูบนแผนที่ดาวเทียม';b.addEventListener('click',()=>{satelliteHouseQuery='';document.getElementById('satelliteHouse').value='';const select=document.getElementById('villageSelect');select.value=option.value;select.dispatchEvent(new Event('change'));document.getElementById('houseSatelliteTab').click();});card.append(b);}
+    function dashboardText(tag, content, className) {
+      const element = document.createElement(tag);
+      element.textContent = content;
+      if (className) element.className = className;
+      return element;
+    }
+
+    function dashboardValue(value, unit) {
+      const line = dashboardText('p', '', 'dashboard-value');
+      line.append(dashboardText('strong', value));
+      if (unit) line.append(' ', dashboardText('span', unit));
+      return line;
+    }
+
+    function renderVillageDashboard() {
+      const byId = id => document.getElementById(id);
+      const root = byId('villageDashboardCards'), metrics = byId('villageDashboardMetrics');
+      const status = byId('villageDashboardStatus'), importError = byId('householdImportError');
+      root.replaceChildren();
+      metrics.replaceChildren();
+      status.textContent = importError.textContent = '';
+      importError.hidden = true;
+      if (!interfaceAccess(cloudSession).staff) {
+        importRevision++;
+        importedHouseholds.clear();
+        householdError = '';
+        return;
+      }
+
+      const households = byId('villageDashboardMode').value === 'households';
+      byId('householdControls').hidden = !households;
+      byId('householdRoundControl').hidden = !importedHouseholds.size;
+      byId('villageDashboardHeading').textContent = households ? 'ครัวเรือนรายหมู่บ้าน' : 'สุขภาพรายหมู่บ้าน';
+      document.querySelectorAll('#viewAnalyticsSection > :not(.village-dashboard)')
+        .forEach(el => el.classList.toggle('hidden', households));
+      const select = byId('villageSelect');
+      const options = [...select.options].filter(option => /^([1-9]|1[0-3])$/.test(option.value));
+      const fmt = value => villageDashboardNumber.format(value);
+      const date = byId('householdRound').value;
+      const importedRound = importedHouseholds.get(date);
+      const round = importedRound ?? householdSnapshot;
+      const ready = ['ready','stale'].includes(dataEvidence.phase);
+      const rows = households ? [] : getFilteredPatients();
+      const villageStats = new Map();
+      let pins = 0;
+      for (const patient of rows) {
+        const moo = Number(patient.moo);
+        const stats = villageStats.get(moo) ?? {total:0, pins:0};
+        stats.total++;
+        if (validCoordinates(toRawPatient(patient))) {
+          stats.pins++;
+          pins++;
+        }
+        villageStats.set(moo, stats);
+      }
+
+      let totals;
+      if (households) {
+        const count = [...round.values()].reduce((sum, record) => sum + record.count, 0);
+        totals = [
+          [round.size === options.length ? 'ครัวเรือนรวมทั้งตำบล' : 'ครัวเรือนรวมจากหมู่ที่มีข้อมูล', fmt(count), 'ครัวเรือน'],
+          ['หมู่บ้านที่มีข้อมูล', `${fmt(round.size)} / ${fmt(options.length)}`, 'หมู่บ้าน'],
+          ['เฉลี่ยต่อหมู่บ้านที่มีข้อมูล', fmt(Math.round(count / round.size)), 'ครัวเรือน'],
+        ];
+        const sources = [...new Set([...round.values()].map(record => record.source))];
+        const source = sources.length === 1 ? sources[0] : `${fmt(sources.length)} แหล่งข้อมูล (ไฟล์ CSV)`;
+        status.textContent = importedRound
+          ? `ข้อมูล ณ ${villageDashboardDate.format(new Date(date))} · ที่มา: ${source}`
+          : `ที่มา: ${source} · อ่านเมื่อ 1 ธ.ค. 2569 · ไม่อัปเดตอัตโนมัติ`;
+        importError.textContent = householdError;
+        importError.hidden = !householdError;
+      } else {
+        totals = [
+          ['ทะเบียนตามตัวกรอง', ready ? fmt(rows.length) : '—', 'รายการ'],
+          ['มีพิกัด', ready ? fmt(pins) : '—', 'รายการ'],
+          ['ขาดพิกัด', ready ? fmt(rows.length - pins) : '—', 'รายการ'],
+        ];
+        status.textContent = ready
+          ? `${dataEvidence.phase === 'stale' ? 'แสดงข้อมูลรอบก่อน · ' : ''}นับรายการตามตัวกรอง · ไม่นับเป็นจำนวนคนไม่ซ้ำ`
+          : 'ยังไม่มีข้อมูลสุขภาพที่โหลดสำเร็จ';
+      }
+
+      for (const [label, value, unit] of totals) {
+        const metric = dashboardText('div', '', 'dashboard-metric');
+        metric.append(dashboardText('p', label, 'dashboard-metric-label'), dashboardValue(value, unit));
+        metrics.append(metric);
+      }
+
+      for (const option of options) {
+        const moo = Number(option.value);
+        const allowed = cloudSession.role === 'admin' || cloudSession.villages?.includes(moo);
+        const record = round.get(moo);
+        const stats = villageStats.get(moo) ?? {total:0, pins:0};
+        const card = dashboardText('article', '', 'dashboard-village');
+        card.style.setProperty('--village-accent', villageDashboardColors[moo - 1]);
+        const title = dashboardText('h4', '', 'dashboard-village-title');
+        title.append(dashboardText('span', `หมู่ ${fmt(moo)}`, 'dashboard-village-tag'), ' ',
+          dashboardText('span', option.textContent.replace(/^หมู่ที่\s*\d+\s*/, ''), 'dashboard-village-name'));
+        card.append(title);
+        const body = dashboardText('div', '', 'dashboard-village-body');
+        const missing = households ? (!record ? 'ยังไม่มีข้อมูลครัวเรือน' : '')
+          : !allowed ? 'อยู่นอกขอบเขตบัญชี' : !ready ? 'ยังไม่มีข้อมูลสุขภาพ'
+          : appState.villageFilter !== 'ALL' && appState.villageFilter !== option.value ? 'อยู่นอกตัวกรองหมู่บ้าน' : '';
+        if (missing) body.append(dashboardText('p', missing, 'dashboard-village-note'));
+        else if (households) body.append(dashboardValue(fmt(record.count), 'ครัวเรือน'));
+        else body.append(dashboardValue(fmt(stats.total), 'รายการ'),
+          dashboardText('p', `มีพิกัด ${fmt(stats.pins)} · ขาดพิกัด ${fmt(stats.total - stats.pins)}`, 'dashboard-village-note'));
+
+        if (allowed) {
+          const button = dashboardText('button', 'ดูแผนที่ดาวเทียม', 'dashboard-map-link');
+          button.type = 'button';
+          button.setAttribute('aria-label', `ดูแผนที่ดาวเทียม ${option.textContent}`);
+          button.addEventListener('click', () => {
+            satelliteHouseQuery = '';
+            byId('satelliteHouse').value = '';
+            select.value = option.value;
+            select.dispatchEvent(new Event('change'));
+            byId('houseSatelliteTab').click();
+          });
+          body.append(button);
+        }
+        card.append(body);
         root.append(card);
       }
     }
@@ -821,10 +926,13 @@ async function requestApi(path, options={}) {
         const file=event.target.files[0];if(!file||!interfaceAccess(cloudSession).staff)return;
         const revision=++importRevision;
         try{if(file.size>500000)throw Error('ไฟล์ใหญ่เกิน 500 KB');const csv=await file.text();if(revision!==importRevision||!interfaceAccess(cloudSession).staff)return;
-          importedHouseholds=householdRounds(csv);householdError='';
+          const rounds=householdRounds(csv);
+          if(!rounds.size)throw Error('ไฟล์ CSV ยังไม่มียอดครัวเรือน');
+          importedHouseholds=rounds;householdError='';
           const select=document.getElementById('householdRound');select.replaceChildren();
-          for(const date of [...importedHouseholds.keys()].sort().reverse()){const o=document.createElement('option');o.value=date;o.textContent=date;select.append(o);}select.disabled=!select.options.length;
-        }catch(e){if(revision!==importRevision)return;householdError=e.message;importedHouseholds.clear();document.getElementById('householdRound').replaceChildren();document.getElementById('householdRound').disabled=true;}
+          for(const date of [...rounds.keys()].sort().reverse()){const o=document.createElement('option');o.value=date;o.textContent=villageDashboardDate.format(new Date(date));select.append(o);}
+          const snapshotOption=document.createElement('option');snapshotOption.value='';snapshotOption.textContent='ข้อมูลจากชีต 1 ธ.ค. 2569';select.append(snapshotOption);select.disabled=false;
+        }catch(e){if(revision!==importRevision)return;householdError=e.message;}
         event.target.value='';renderVillageDashboard();
       });
       initMap();
