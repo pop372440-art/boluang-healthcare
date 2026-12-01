@@ -13,3 +13,7 @@ Verification: automated tests use synthetic accounts and cover admin-only denial
 After the first successful admin sync, names, addresses and available photos are shown by default. The header has a logout button, and the masking control reports whether masking is on. Masking and session expiry also hide the patient location actions. Group switches now reflect all/none correctly; Show all resets search and filters.
 
 The patient detail includes coordinates and explicit Google Maps, directions and Street View links for valid source coordinates. Links contain coordinates only and open after a user click; no API key is needed. Google coverage is not guaranteed. Private Drive images may still require file access; thumbnail URLs do not change sharing permissions.
+
+The house directory can show a Street View image next to the selected house for administrators. Configure `GOOGLE_STREET_VIEW_API_KEY` on the server with a key restricted to the Street View Static API in a project with billing enabled. The server sends only the selected coordinates to Google; it does not cache images. Without usable Street View imagery or configuration, the directory uses the existing Google Sheets photo link, when present and masking is off. The external Street View link remains available independently of the key.
+
+The directory displays the fallback photo as provided. To replace it with an edited copy, update the link in the Sheets column `ลิงก์รูปภาพ` and select **อัปเดตข้อมูล** in the directory. The app does not alter the source image or its Drive sharing permissions.

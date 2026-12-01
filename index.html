@@ -57,7 +57,7 @@
     .text-xs{font-size:14px!important;line-height:1.6!important}[class*="text-[10px]"],[class*="text-[11px]"]{font-size:13px!important;line-height:1.6!important}.text-slate-400{color:#64748b!important}nav button,nav a{font-size:14px!important;min-height:42px}h2,h3{line-height:1.5}h3{font-size:18px!important}header{height:auto!important;min-height:64px;flex-wrap:wrap;gap:8px;padding-bottom:8px;padding-top:8px}header>div:last-child{flex-wrap:wrap;justify-content:flex-end}#accountSummary{font-size:13px;max-width:360px;overflow-wrap:anywhere}#cloudStatusBtnLabel{white-space:normal}#openCloudConfigBtn[data-tone=error]{background:#fff1f2;color:#9f1239;border-color:#fecdd3}#openCloudConfigBtn[data-tone=warning]{background:#fffbeb;color:#92400e;border-color:#fde68a}#openCloudConfigBtn[data-tone=loading],#openCloudConfigBtn[data-tone=neutral]{background:#f1f5f9;color:#334155;border-color:#cbd5e1}#openCloudConfigBtn[data-tone=success]{background:#ecfdf5;color:#065f46;border-color:#a7f3d0}#openCloudConfigBtn>span:first-child{background:currentColor}#viewSummarySection table{min-width:1500px}#viewSummarySection th{position:sticky;top:0;background:#f8fafc;z-index:1}#viewSummarySection th:nth-child(2),#patientSummaryTableBody td:nth-child(2){position:sticky;left:0;background:white;z-index:2;min-width:230px}#viewSummarySection th:nth-child(2){z-index:3}#patientSummaryTableBody td{font-size:14px}#activeFilters{background:#f8fafc;border-bottom:1px solid #e2e8f0}#logoContainerBox{cursor:default}#logoContainerBox>div:last-child{display:none}#viewAnalyticsSection canvas[hidden]{display:none!important}
     @media(max-width:767px){header>div:first-child{width:100%;border-right:0}header>div:last-child{width:100%;margin:0;padding:0 12px;justify-content:flex-start}aside nav{display:flex;flex-wrap:wrap}aside nav>div{width:100%}#viewMapSection>div{min-height:560px}.map-layer-controls{top:58px!important;left:12px;right:auto!important;max-width:calc(100% - 24px)}.leaflet-top.leaflet-left{top:115px!important}.facility-tools{max-width:calc(100% - 28px)}#viewArchitectureSection{margin:0}#viewSummarySection{margin:8px}}
   </style>
-</head>
+<link rel="stylesheet" href="./house-ui.css"></head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-slate-800 selection:text-white">
 
   <!-- Minimal Line Top Header Bar with Soft Border -->
@@ -146,6 +146,7 @@
                 </svg>
                 <span>แผนที่หน่วยบริการ</span>
               </button>
+              <button type="button" data-nav="directory" data-access="staff" hidden class="nav-tab-btn w-full text-left px-3 py-2 rounded-lg font-medium text-slate-600 border border-transparent hover:bg-slate-50">สืบค้นบ้านผู้รับบริการ</button>
               <button type="button" data-nav="summary" data-access="staff" hidden class="nav-tab-btn w-full text-left px-3 py-2 rounded-lg font-medium text-slate-600 border border-transparent hover:bg-slate-50 hover:text-slate-900 transition flex items-center gap-2.5">
                 <svg class="w-4 h-4 text-slate-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
@@ -380,8 +381,30 @@
       <div id="publicMapIntro" class="px-4 py-3 bg-emerald-50 text-emerald-950">แผนที่หน่วยบริการสุขภาพในตำบลบ่อหลวง · กดหมุดเพื่อดูชื่อและนำทาง<br><a href="/login" class="underline">เจ้าหน้าที่เข้าสู่ระบบเพื่อดูทะเบียนและผลตรวจ</a></div>
       </div><!-- /mapContextControls -->
 
+      <nav class="house-tabs" aria-label="เมนูหลักเจ้าหน้าที่" data-access="staff" hidden>
+        <button type="button" class="nav-tab-btn" data-nav="directory">สืบค้นข้อมูล</button>
+        <button type="button" class="nav-tab-btn" data-nav="map" id="houseSatelliteTab">แผนที่ดาวเทียม</button>
+        <button type="button" class="nav-tab-btn" data-nav="analytics">สรุปรายหมู่บ้าน</button>
+      </nav>
       <!-- VIEW 1: Full-Width, Full-Height Interactive Map -->
       <section id="viewMapSection" class="flex-1 relative bg-[#f8fafc] p-3 flex flex-col">
+        <form id="satelliteSearch" class="satellite-search" hidden aria-label="ค้นหาบนแผนที่ดาวเทียม">
+          <div class="satellite-fields">
+            <label>บ้านเลขที่ (ตรงตัว)<input id="satelliteHouse" placeholder="เช่น 8/2" autocomplete="off"></label>
+            <label>หมู่ที่<select id="satelliteVillage"></select></label>
+            <label>ตำบล<input value="บ่อหลวง" readonly></label>
+            <label>เขต อปท.<input value="เทศบาลตำบลบ่อหลวง" readonly></label>
+          </div>
+          <div class="satellite-actions">
+            <button type="submit">ค้นหา</button>
+            <button type="button" id="satelliteClear">ล้างตัวกรองแผนที่</button>
+            <button type="button" id="satelliteRefresh">อัปเดตข้อมูล</button>
+            <button type="button" id="satelliteLocate">พิกัดของฉัน</button>
+            <output id="satelliteCount"></output>
+          </div>
+          <p id="satelliteStatus" role="status"></p>
+          <p id="satelliteMapKey" class="satellite-key">โหมดปกปิด: ซ่อนหมุดผู้รับบริการ · เปิดดูขอบเขตและหน่วยบริการได้</p>
+        </form>
         <div id="mapCanvasFrame" class="relative w-full flex-1 min-h-[580px] h-[calc(100vh-235px)] rounded-xl overflow-hidden border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
 
           <!-- Floating Top-Left [ แผนที่ | ดาวเทียม ] Minimal Control -->
@@ -420,6 +443,20 @@
       </section>
 
       <!-- VIEW 2: Patient Summary & Vital Signs Table Section -->
+      <section id="viewHouseDirectorySection" class="hidden m-4 bg-white rounded-xl border border-slate-200 p-4">
+        <h1 class="text-xl font-semibold">สืบค้นบ้านผู้รับบริการ · บ่อหลวงดูแลกัน</h1>
+        <p class="my-2 text-slate-600">ใช้ทะเบียนตามสิทธิ์และตัวกรองกลุ่ม หมู่บ้าน หน่วยบริการ และผลคัดกรองเดียวกับแผนที่</p>
+        <form id="houseSearchForm" class="house-search">
+          <label for="houseNumberSearch">บ้านเลขที่ (ตรงตัว)</label>
+          <input id="houseNumberSearch" type="text" placeholder="เช่น 12/1" autocomplete="off" class="border rounded-lg px-3 py-2" />
+          <label for="houseVillage">หมู่บ้าน</label><select id="houseVillage"></select>
+          <button type="submit" class="house-primary">ค้นหา</button>
+          <button id="clearHouseSearch" type="button" class="border rounded-lg px-3 py-2">ล้างคำค้น</button>
+          <button id="houseRefresh" type="button">อัปเดตข้อมูล</button>
+        </form>
+        <p id="directoryPrivacyNote" class="text-sm text-slate-600 mb-3">โหมดปกปิดแสดงเฉพาะยอดตามหมู่บ้าน</p>
+        <div id="houseDirectoryResults" aria-live="polite"></div>
+      </section>
       <section id="viewSummarySection" class="hidden m-4 bg-white rounded-xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.03)] overflow-hidden">
         <div class="px-5 py-3.5 bg-slate-50/60 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -468,6 +505,34 @@
 
       <!-- VIEW 3: Highland Analytics & Caregiver Workload Section -->
       <section id="viewAnalyticsSection" class="hidden m-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="village-dashboard lg:col-span-2">
+          <div class="dashboard-toolbar">
+            <div>
+              <p class="dashboard-eyebrow">เทศบาลตำบลบ่อหลวง</p>
+              <h2>สรุปข้อมูลรายหมู่บ้าน</h2>
+            </div>
+            <label for="villageDashboardMode">มุมมอง
+              <select id="villageDashboardMode"><option value="health">สุขภาพรายหมู่บ้าน</option><option value="households">ครัวเรือน</option></select>
+            </label>
+          </div>
+          <div id="villageDashboardMetrics" class="dashboard-metrics" aria-label="ตัวเลขสรุป"></div>
+          <div class="dashboard-section-head">
+            <div>
+              <h3 id="villageDashboardHeading">ข้อมูลรายหมู่บ้าน</h3>
+              <p id="villageDashboardStatus" role="status"></p>
+            </div>
+            <div id="householdControls" hidden>
+              <label for="householdRound" id="householdRoundControl" hidden>รอบข้อมูล <select id="householdRound" disabled></select></label>
+              <details class="dashboard-import">
+                <summary>นำเข้าข้อมูลจาก CSV</summary>
+                <label for="householdCsv">เลือกไฟล์ยอดครัวเรือน <input type="file" id="householdCsv" accept=".csv,text/csv"></label>
+                <a href="./household_totals.csv" download>ดาวน์โหลดแม่แบบ CSV</a>
+              </details>
+            </div>
+          </div>
+          <p id="householdImportError" role="alert" hidden></p>
+          <div id="villageDashboardCards" aria-labelledby="villageDashboardHeading"></div>
+        </div>
         <div class="bg-white rounded-xl border border-slate-200/90 p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
           <h3 class="text-sm font-semibold text-slate-800 mb-1">จำนวนผู้รับบริการแยกกลุ่มรายหมู่บ้าน</h3>
           <p class="text-xs text-slate-400 mb-4">จำแนกตามหมู่บ้านในเขตเทศบาลตำบลบ่อหลวง เพื่อวางแผนจัดสรรทีมผู้ดูแลและ อสม.</p>

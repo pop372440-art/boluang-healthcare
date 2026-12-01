@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {houseNumber,directoryRows,directoryStats,pageRecord,renderHouseDirectory} from '../lib/house-directory.mjs';
+const rows=[{id:'a',name:'PRIVATE_NAME',address:'บ้านเลขที่ ๑๒ / ๑ หมู่ 1',moo:1,lat:18.1,lng:98.3,group:'ผู้ป่วยติดเตียง',careUnit:'unit',photoUrl:'https://example.invalid/private.jpg'},{id:'b',address:'112/1 หมู่ 1',moo:1,lat:null,lng:null},{id:'c',address:'หมู่ 12 บ้านบ่อหลวง',moo:12}];
+test('exact house search supports Thai digits and slash without matching a neighbouring number',()=>{assert.equal(houseNumber(rows[0]),'12/1');assert.deepEqual(directoryRows(rows,'๑๒ / ๑').map(p=>p.id),['a']);assert.equal(directoryRows(rows,'12').length,0);assert.equal(houseNumber(rows[2]),'');assert.equal(houseNumber({address:'ถนน 12 หมู่ 1'}),'');assert.equal(houseNumber({houseNumber:'13/2',address:'unknown'}),'13/2');});
+test('village summary counts records, valid coordinates and unknown house numbers independently',()=>{const stats=directoryStats(rows);assert.equal(stats.length,13);assert.deepEqual(stats[0],{village:1,records:2,located:1,missingHouse:0});assert.equal(stats[11].missingHouse,1);});
+test('pagination clamps after filters or reload shrink a result set',()=>{assert.equal(pageRecord(rows,999).record.id,'c');assert.equal(pageRecord(rows,-2).record.id,'a');assert.equal(pageRecord([],5).record,null);});
+function documentStub(){
+ const elements=[];
+ function el(tag){const n={tag,textContent:'',children:[],className:'',listeners:{},append(child){this.children.push(child);},replaceChildren(){this.children=[];},addEventListener(event,fn){this.listeners[event]=fn;},remove(){this.removed=true;}};elements.push(n);return n;}
+ const root=el('root');return {root,elements,createElement:el,getElementById(){return root;}};
+}
+function descendants(node){return [node,...node.children.flatMap(descendants)];}
+function render(options={}){const doc=documentStub();const selected=renderHouseDirectory({doc,scope:{role:'admin'},rows,masked:false,onPage(){},...options});return {selected,nodes:descendants(doc.root),doc};}
+test('public and failed-load states never render any patient or navigation',()=>{for(const options of [{scope:null},{phase:'error'},{phase:'loading'},{scope:{role:'unknown'}}]){const {nodes,selected}=render(options);assert.equal(selected,null);assert.ok(nodes.every(n=>!['a','img'].includes(n.tag)));assert.ok(nodes.every(n=>!n.textContent.includes('PRIVATE_NAME')));}});
+test('masked viewer sees village totals even when given a house query',()=>{
+ const {nodes,selected}=render({scope:{role:'viewer'},masked:true,query:'12/1',locationRows:rows,locationVillage:'1',selectedId:'a',index:1});
+ assert.equal(selected,null);
+ assert.ok(nodes.every(n=>!['a','img','button'].includes(n.tag)));
+ assert.ok(nodes.every(n=>!/PRIVATE_NAME|๑๒|12\/1|18\.1|98\.3/.test(n.textContent)));
+ for(const line of ['3 รายการผู้รับบริการ','หมู่ที่ 1 · 2 รายการ','หมู่ที่ 12 · 1 รายการ'])assert.ok(nodes.some(n=>n.textContent===line));
+});
+test('masked admin can request one house in one village and sees location only',()=>{
+ const locationRows=[...rows,{...rows[0],id:'another-resident'},{...rows[0],moo:2,lat:18.9}];
+ const options={masked:true,query:'๑๒ / ๑',locationRows,locationVillage:'1'};
+ const {nodes,selected}=render({...options,rows:[]});
+ assert.equal(selected,null);
+ assert.ok(nodes.some(n=>n.textContent==='บ้านเลขที่ 12/1 · หมู่ที่ 1'));
+ assert.equal(nodes.filter(n=>n.tag==='a').length,3);
+ assert.ok(nodes.some(n=>n.href?.includes('viewpoint=18.1%2C98.3')));
+ assert.ok(nodes.every(n=>!['img','iframe','button'].includes(n.tag)&&!/PRIVATE_NAME|18\.9|ผู้ป่วยติดเตียง|ประวัติผลตรวจ/.test(n.textContent)));
+ const ambiguous=render({...options,locationRows:[...locationRows,{...rows[0],lat:18.2}]});
+ assert.ok(ambiguous.nodes.some(n=>n.textContent.includes('หลายพิกัด')));
+ assert.ok(ambiguous.nodes.every(n=>n.tag!=='a'));
+ assert.ok(render({...options,locationVillage:'ALL'}).nodes.every(n=>n.tag!=='a'));
+});
+test('Admin navigation uses actual valid coordinates; other roles gain no new exact-location access',()=>{const admin=render();assert.equal(admin.nodes.filter(n=>n.tag==='a').length,3);assert.ok(admin.nodes.some(n=>n.href?.includes('destination=18.1%2C98.3')));const viewer=render({scope:{role:'viewer'}});assert.equal(viewer.nodes.filter(n=>n.tag==='a').length,0);const invalid=render({rows:[rows[1]]});assert.equal(invalid.nodes.filter(n=>n.tag==='a').length,0);});
+test('directory omits names, photos, full addresses and clinical details even with masking off',()=>{
+ const {nodes}=render();
+ assert.ok(nodes.every(n=>n.tag!=='img'&&!/PRIVATE_NAME|ผู้ป่วยติดเตียง|๑๒|ประวัติผลตรวจ/.test(n.textContent)));
+ assert.equal(nodes.filter(n=>n.textContent.includes('บ้านเลขที่ 12/1')).length,1);
+ assert.ok(nodes.some(n=>n.textContent==='เปิด Street View'));
+});
+test('selection survives refresh and paging follows the displayed record',()=>{let page;const result=render({selectedId:'b',onPage:i=>page=i});assert.equal(result.selected,'b');result.nodes.find(n=>n.textContent==='ถัดไป').listeners.click();assert.equal(page,2);});
+test('image preview prioritizes Street View and only falls back to the sheet photo with masking off',async t=>{
+ const photo='https://example.invalid/sheet.jpg';
+ const row={...rows[0],source:'google_sheets',photoUrl:photo};
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ let streetResponse={ok:true,status:200,blob:async()=>new Blob(['preview'],{type:'image/jpeg'})};
+ const request=t.mock.method(globalThis,'fetch',async()=>streetResponse);
+ const preview=options=>render({rows:[row],imageSignal:new AbortController().signal,...options}).doc;
+ let doc=preview();
+ await flush();
+ let images=doc.elements.filter(n=>n.tag==='img');
+ assert.equal(images.length,1);assert.match(images[0].src,/^blob:/);
+ assert.equal(request.mock.calls[0].arguments[0],'/api/street-view');
+ images[0].listeners.load();
+ streetResponse=new Response(null,{status:404});
+ doc=preview();await flush();
+ images=doc.elements.filter(n=>n.tag==='img');assert.deepEqual(images.map(n=>n.src),[photo]);
+ doc=preview({masked:true,query:'12/1',locationVillage:'1',locationRows:[row]});
+ await flush();
+ assert.equal(doc.elements.filter(n=>n.tag==='img').length,0);
+});
