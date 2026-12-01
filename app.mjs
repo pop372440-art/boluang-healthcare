@@ -135,7 +135,7 @@ async function requestApi(path, options={}) {
 
     const villagePolygonLayersByMoo = {};
 
-    function detectMooFromProperties(props, fallbackIdx) {
+    function detectMooFromProperties(props) {
       if (props && typeof props === 'object') {
         // 1. Check direct Moo number fields
         const mooKeys = ['MOO', 'moo', 'Moo', 'VILL_MOO', 'VILL_NO', 'MOO_NO', 'BLK_MOO', 'FID'];
@@ -187,7 +187,6 @@ async function requestApi(path, options={}) {
         '#e11d48', '#a855f7', '#eab308'
       ];
       let featureIndex = 0;
-      const usedMoos = new Set();
       const detectedVillagesForDropdown = [];
 
       const geoLayer = L.geoJSON(geojsonData, {
@@ -210,7 +209,7 @@ async function requestApi(path, options={}) {
           };
         },
         onEachFeature: (feature, layer) => {
-          const idx = featureIndex++;
+          featureIndex++;
           const p = (feature && feature.properties) ? feature.properties : {};
           if (isTambon) {
             const tamName = p.TAM_NAM_T || p.TAMBON_T || p.NAME || 'ตำบลบ่อหลวง (13 หมู่บ้าน)';
@@ -218,32 +217,26 @@ async function requestApi(path, options={}) {
             return;
           }
 
-          let mooNum = detectMooFromProperties(p, idx);
-          usedMoos.add(mooNum);
-
-          const officialMeta = BO_LUANG_13_VILLAGES.find((v) => v.moo === mooNum) || {
-            moo: mooNum,
-            name: mooNum===null?'ไม่ระบุหมู่บ้าน':`หมู่ที่ ${mooNum}`,
-            pop: 0,
-            unit: 'ทต.บ่อหลวง'
-          };
+          const mooNum = detectMooFromProperties(p);
+          const officialMeta = BO_LUANG_13_VILLAGES.find((v) => v.moo === mooNum);
+          if (!officialMeta) {
+            layer.bindPopup(formatGeoPropertiesPopup(null, 'ขอบเขตที่ยังระบุหมู่บ้านไม่ได้'));
+            return;
+          }
           const jsonLabel = p.VILL_NAME || p.VILLAGE || p.VILL_T || p.NAME_T || p.NAME || p.BLK_NAME || '';
           const displayVillageName = (jsonLabel && !/^\d+$/.test(String(jsonLabel).trim()))
             ? String(jsonLabel).trim()
             : officialMeta.name;
 
           const fullTitle = `หมู่ที่ ${mooNum} ${displayVillageName.startsWith('บ้าน') ? displayVillageName : officialMeta.name}`;
-          if(mooNum!==null){villagePolygonLayersByMoo[String(mooNum)] = layer;detectedVillagesForDropdown.push({moo:mooNum,label:fullTitle});}
+          villagePolygonLayersByMoo[String(mooNum)] = layer;
+          detectedVillagesForDropdown.push({moo: mooNum, label: fullTitle});
 
-          // Enrich popup with official 13-village metadata + JSON properties
-          const enrichedProps = Object.assign({
-            'หมู่ที่': `หมู่ที่ ${mooNum}`,
-            'ชื่อหมู่บ้าน': officialMeta.name,
-            'หน่วยบริการรับผิดชอบ': officialMeta.unit,
-            'ประชากร (คน)': officialMeta.pop ? officialMeta.pop.toLocaleString() : '-'
-          }, p);
-
-          layer.bindPopup(formatGeoPropertiesPopup(enrichedProps, `${fullTitle}`));
+          // Show only village details intended for the public map.
+          layer.bindPopup(formatGeoPropertiesPopup({
+            'หน่วยบริการ': officialMeta.unit,
+            'ประชากร': `${officialMeta.pop.toLocaleString('th-TH')} คน`
+          }, fullTitle));
           layer.bindTooltip(`ม.${mooNum} ${officialMeta.name}`, {
             sticky: true,
             direction: 'center',
