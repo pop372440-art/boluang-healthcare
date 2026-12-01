@@ -42,3 +42,23 @@ test('directory omits names, photos, full addresses and clinical details even wi
  assert.ok(nodes.some(n=>n.textContent==='เปิด Street View'));
 });
 test('selection survives refresh and paging follows the displayed record',()=>{let page;const result=render({selectedId:'b',onPage:i=>page=i});assert.equal(result.selected,'b');result.nodes.find(n=>n.textContent==='ถัดไป').listeners.click();assert.equal(page,2);});
+test('image preview prioritizes Street View and only falls back to the sheet photo with masking off',async t=>{
+ const photo='https://example.invalid/sheet.jpg';
+ const row={...rows[0],source:'google_sheets',photoUrl:photo};
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ let streetResponse={ok:true,status:200,blob:async()=>new Blob(['preview'],{type:'image/jpeg'})};
+ const request=t.mock.method(globalThis,'fetch',async()=>streetResponse);
+ const preview=options=>render({rows:[row],imageSignal:new AbortController().signal,...options}).doc;
+ let doc=preview();
+ await flush();
+ let images=doc.elements.filter(n=>n.tag==='img');
+ assert.equal(images.length,1);assert.match(images[0].src,/^blob:/);
+ assert.equal(request.mock.calls[0].arguments[0],'/api/street-view');
+ images[0].listeners.load();
+ streetResponse=new Response(null,{status:404});
+ doc=preview();await flush();
+ images=doc.elements.filter(n=>n.tag==='img');assert.deepEqual(images.map(n=>n.src),[photo]);
+ doc=preview({masked:true,query:'12/1',locationVillage:'1',locationRows:[row]});
+ await flush();
+ assert.equal(doc.elements.filter(n=>n.tag==='img').length,0);
+});

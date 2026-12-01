@@ -15,13 +15,17 @@ let privacyEnabled = true;
 let healthUnitOverlay = null;
 let satelliteHouseQuery='', selfLocation, locationRevision=0;
 let directoryIndex=0,directorySelectedId=null,houseQuery='',houseLocationVillage='';
+let directoryImage;
 function renderDirectory(){
  const admin=interfaceAccess(cloudSession).admin;
+ directoryImage?.abort();
+ directoryImage=admin&&appState.activeNav==='directory'?new AbortController():null;
  directorySelectedId=renderHouseDirectory({
   doc:document,scope:cloudSession,rows:getFilteredPatients(),
   query:!privacyEnabled||houseLocationVillage===appState.villageFilter?houseQuery:'',
   locationRows:admin?patientsData:[],locationVillage:houseLocationVillage,
   selectedId:directorySelectedId,index:directoryIndex,masked:privacyEnabled,phase:dataEvidence.phase,
+  imageSignal:directoryImage?.signal,
   onPage(index){directoryIndex=index;directorySelectedId=null;renderDirectory();}
  });
 }
@@ -993,6 +997,7 @@ async function requestApi(path, options={}) {
         btn.addEventListener('click', () => {
           const target = btn.getAttribute('data-nav');
           const access=interfaceAccess(cloudSession);if(['directory','summary','analytics'].includes(target)&&!access.staff)return window.location.assign('/login');if(target==='sheets'&&!access.admin)return showToast('เมนูนี้สำหรับผู้ดูแลระบบ');
+          if(target!=='directory')directoryImage?.abort();
           appState.activeNav = target;updateAccessControls();renderMapAndSidebar();
           document.querySelectorAll('.house-tabs button').forEach(tab=>{if(tab.dataset.nav===target)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');});
           refreshBlueprint();
