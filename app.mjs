@@ -14,42 +14,48 @@ const patientsData = [];
 let boundaryData = null, cloudSession = null, syncedAt = null, loadingPromise = null;
 let privacyEnabled = true;
 let healthUnitOverlay = null, parcelOverlay = null;
-let parcelReady=false, parcelLoading=false, parcelError='', parcelRevision=0;
+let parcelReady=false, parcelLoading=false, parcelError='', parcelRevision=0, parcelNeedsFit=false;
 function parcelMode(){
   return interfaceAccess(cloudSession).admin&&appState.mapMode==='satellite'&&appState.activeNav==='map';
 }
 function clearParcels(){
   parcelRevision++;
   parcelReady=false;
+  parcelNeedsFit=false;
   parcelError='';
   parcelLoading=false;
   parcelOverlay?.setRows([]);
 }
 function renderParcelPoints(fit=false){
   if(!parcelOverlay||!parcelMode())return;
-  const count=parcelOverlay.show(satelliteHouseQuery,appState.villageFilter,{fit});
-  document.getElementById('satelliteRefresh').textContent=parcelReady?'อัปเดตข้อมูล':'เลือกไฟล์จุดแปลง';
+  const count=parcelOverlay.show(satelliteHouseQuery,appState.villageFilter,{fit:fit||parcelNeedsFit});
+  parcelNeedsFit=false;
+  document.getElementById('satelliteRefresh').disabled=parcelLoading;
+  document.getElementById('satelliteLocalFile').hidden=!parcelError;
   const output=document.getElementById('satelliteCount');
-  output.textContent=parcelReady?'แสดง '+count.toLocaleString('th-TH')+' จุด':parcelLoading?'กำลังอ่านไฟล์…':'ยังไม่ได้เลือกไฟล์';
+  output.textContent=parcelLoading?'กำลังโหลดจุด…':parcelReady?'แสดง '+count.toLocaleString('th-TH')+' จุด':'';
   document.getElementById('satelliteStatus').textContent=parcelError||
     (parcelReady&&!count?'ไม่พบพิกัดตามตัวกรองที่เลือก':'');
 }
-async function loadParcels(file){
-  if(!parcelMode()||!parcelOverlay||!file)return;
+async function readLocalParcelRows(file){
+  if(file.size>20*1024*1024)throw new Error('ไฟล์ต้องมีขนาดไม่เกิน 20 MB');
+  const data=JSON.parse(await file.text());
+  return parcelPoints(data).map(({house,moo,lat,lon})=>
+    [house,moo,Math.round(lat*1e6),Math.round(lon*1e6)]);
+}
+async function loadParcels({file,refresh=false}={}){
+  if(!parcelMode()||!parcelOverlay||parcelLoading||(!refresh&&!file&&(parcelReady||parcelError)))return;
   const revision=++parcelRevision;
   parcelError='';
   parcelLoading=true;
   renderParcelPoints();
   try {
-    if(file.size>20*1024*1024)throw new Error('ไฟล์ต้องมีขนาดไม่เกิน 20 MB');
-    const data=JSON.parse(await file.text());
+    const rows=file?await readLocalParcelRows(file):(await requestApi('/api/parcel-points')).rows;
     if(revision!==parcelRevision)return;
-    const rows=parcelPoints(data).map(({house,moo,lat,lon})=>
-      [house,moo,Math.round(lat*1e6),Math.round(lon*1e6)]);
-    if(!rows.length)throw new Error('ไม่พบแปลงที่มีบ้านเลขที่และเลขหมู่ของตำบลบ่อหลวง');
+    if(!Array.isArray(rows)||!rows.length)throw new Error('ไม่พบแปลงที่มีบ้านเลขที่และเลขหมู่ของตำบลบ่อหลวง');
     parcelOverlay.setRows(rows);
+    parcelNeedsFit=!parcelReady||Boolean(file);
     parcelReady=true;
-    renderParcelPoints(true);
   }catch(error){
     if(revision!==parcelRevision)return;
     parcelError=error instanceof SyntaxError?'อ่าน JSON ไม่สำเร็จ กรุณาเลือกไฟล์ parcel.json':error.message;
@@ -96,7 +102,7 @@ function updateAccessControls(){
      : 'โหมดปกปิดแสดงเฉพาะยอดตามหมู่บ้าน ใช้ตัวกรองเพื่อดูภาพรวม')
    : 'เลขที่บ้านอาจซ้ำกันต่างหมู่ ควรเลือกหมู่บ้านด้วย · หน้านี้แสดงเฉพาะข้อมูลสำหรับค้นหาตำแหน่งบ้าน';
  document.getElementById('satelliteMapKey').textContent=access.admin
-   ? 'จุดอ้างอิงจากแปลงที่ดิน · สีแยกตามหมู่บ้าน · เปิดไฟล์ parcel.json จากเครื่อง' : privacyEnabled
+   ? 'จุดอ้างอิงจากแปลงที่ดิน · สีแยกตามหมู่บ้าน' : privacyEnabled
    ? 'โหมดปกปิด: ซ่อนหมุดบ้านผู้รับบริการ · เปิดดูขอบเขตและหน่วยบริการได้'
    : 'หมุดผู้รับบริการใช้สีตามหมู่บ้าน · หน่วยบริการใช้สัญลักษณ์เดิม';
  const mapLabel=document.querySelector('[data-nav="map"] span');if(mapLabel)mapLabel.textContent=access.staff?'แผนที่ผู้รับบริการ':'แผนที่หน่วยบริการ';
@@ -497,11 +503,13 @@ async function requestApi(path, options={}) {
       const filter=document.getElementById('satelliteSearch');filter.hidden=!satellite;
       document.body.classList.toggle('staff-satellite',satellite);
       document.body.classList.toggle('parcel-map-active',parcelMap);
-      document.getElementById('satelliteRefresh').textContent=parcelMap&&!parcelReady?'เลือกไฟล์จุดแปลง':'อัปเดตข้อมูล';
       if(parcelMap){
         renderParcelPoints();
+        void loadParcels();
       }else{
         parcelOverlay?.hide();
+        document.getElementById('satelliteRefresh').disabled=false;
+        document.getElementById('satelliteLocalFile').hidden=true;
       }
       if(!satellite){locationRevision++;selfLocation?.remove();selfLocation=null;document.getElementById('satelliteStatus').textContent='';}
       const rows=getFilteredPatients();
@@ -1166,13 +1174,16 @@ async function requestApi(path, options={}) {
       document.getElementById('satelliteClear').addEventListener('click',()=>{satelliteHouse.value='';satelliteVillage.value='ALL';applySatellite();});
       satelliteVillage.addEventListener('change',()=>{if(parcelMode())applySatellite();});
       document.getElementById('satelliteRefresh').addEventListener('click',()=>{
-        if(parcelMode())document.getElementById('satelliteParcelFile').click();
+        if(parcelMode())void loadParcels({refresh:true});
         else syncFromLiveCloud(false);
+      });
+      document.getElementById('satelliteLocalFile').addEventListener('click',()=>{
+        if(parcelMode())document.getElementById('satelliteParcelFile').click();
       });
       document.getElementById('satelliteParcelFile').addEventListener('change',event=>{
         const file=event.target.files?.[0];
         event.target.value='';
-        void loadParcels(file);
+        if(file)void loadParcels({file});
       });
       document.getElementById('satelliteLocate').addEventListener('click',()=>{
         if(!navigator.geolocation||!mapInstance){satelliteStatus.textContent='อุปกรณ์นี้ไม่รองรับการแสดงตำแหน่ง';return;}
