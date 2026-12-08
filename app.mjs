@@ -81,12 +81,20 @@ async function loadParcels({file,refresh=false}={}){
 }
 let satelliteHouseQuery='', selfLocation, locationRevision=0;
 let directoryIndex=0,directorySelectedId=null,houseQuery='',houseLocationVillage='';
+let directoryImageRequest;
+function clearDirectoryImage(){
+ directoryImageRequest?.abort();
+ directoryImageRequest=undefined;
+}
 function renderDirectory(){
+ clearDirectoryImage();
  const admin=interfaceAccess(cloudSession).admin;
  if(admin){
   if(!parcelDirectoryMode())return;
   const rows=filterParcelRows(parcelRows,houseQuery,appState.villageFilter);
+  if(!privacyEnabled&&rows.length)directoryImageRequest=new AbortController();
   renderParcelDirectory({doc:document,rows,index:directoryIndex,ready:parcelReady,loading:parcelLoading,error:parcelError,
+    imageSignal:directoryImageRequest?.signal,sheetRows:patientsData,
     onPage(index){directoryIndex=index;renderDirectory();},
     onOpenMap(index){
       document.getElementById('houseSatelliteTab').click();
@@ -111,7 +119,7 @@ function refreshBlueprint(){dataEvidence.counts=summarize(getFilteredPatients().
       }
 function updateAccessControls(){
  const access=interfaceAccess(cloudSession);
- if(!access.admin)clearParcels();
+ if(!access.admin){clearParcels();clearDirectoryImage();}
  const dashboardMode=document.getElementById('villageDashboardMode');
  const parcelOption=dashboardMode.querySelector('option[value="parcels"]');
  parcelOption.hidden=parcelOption.disabled=!access.admin;
@@ -214,6 +222,7 @@ async function requestApi(path, options={}) {
           document.getElementById('houseDirectoryTab').click();
         }});
       window.addEventListener('pagehide',clearParcels);
+      window.addEventListener('pagehide',clearDirectoryImage);
       mountMapFocus({doc:document,win:window,map:mapInstance});
 
       // โหลดไฟล์ขอบเขตตำบล (boluang.json) และขอบเขตหมู่บ้าน (block.json) อัตโนมัติเมื่อวางไว้ในโฟลเดอร์เดียวกัน
@@ -1167,6 +1176,7 @@ async function requestApi(path, options={}) {
         btn.addEventListener('click', () => {
           const target = btn.getAttribute('data-nav');
           const access=interfaceAccess(cloudSession);if(['directory','summary','analytics'].includes(target)&&!access.staff)return window.location.assign('/login');if(target==='sheets'&&!access.admin)return showToast('เมนูนี้สำหรับผู้ดูแลระบบ');
+          if(target!=='directory')clearDirectoryImage();
           appState.activeNav = target;updateAccessControls();
           document.querySelectorAll('.house-tabs button').forEach(tab=>{if(tab.dataset.nav===target)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');});
           refreshBlueprint();

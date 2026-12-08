@@ -82,3 +82,49 @@ test('parcel directory pager counts the same filtered points as the satellite la
  renderParcelDirectory({doc,rows:filterParcelRows(parcels,'123','ALL'),ready:true});
  assert.ok(descendants(doc.root).some(n=>n.textContent.includes('พบ 0 จุด')));
 });
+
+test('parcel uses Street View first and falls back only to a uniquely matched Sheets photo',async t=>{
+ const matched='https://lh3.googleusercontent.com/matched';
+ const samples=[
+  {...rows[0],source:'google_sheets',photoUrl:matched},
+  {...rows[0],id:'same-photo',source:'google_sheets',photoUrl:matched},
+  {...rows[0],id:'other-village',moo:2,source:'google_sheets',photoUrl:'https://lh3.googleusercontent.com/other-village'},
+  {...rows[0],id:'other-house',houseNumber:'112/1',source:'google_sheets',photoUrl:'https://lh3.googleusercontent.com/other-house'},
+  {...rows[0],id:'other-source',source:'supabase',photoUrl:'https://lh3.googleusercontent.com/other-source'}
+ ];
+ const point=['12/1',1,18100000,98300000];
+ const controller=new AbortController();
+ let response={ok:true,status:200,blob:async()=>new Blob(['street image'],{type:'image/jpeg'})};
+ const fetch=t.mock.method(globalThis,'fetch',async()=>response);
+ const show=(sheetRows=samples,imageSignal=controller.signal)=>{
+  const doc=documentStub();
+  renderParcelDirectory({doc,rows:[point],ready:true,onPage(){},sheetRows,imageSignal});
+  return doc;
+ };
+ const images=doc=>descendants(doc.root).filter(n=>n.tag==='img'&&!n.removed);
+ const settle=()=>new Promise(resolve=>setImmediate(resolve));
+ let doc=show();
+ await settle();
+ assert.match(images(doc)[0].src,/^blob:/);
+ assert.equal(fetch.mock.calls[0].arguments[0],'/api/street-view');
+ images(doc)[0].listeners.error();
+ assert.deepEqual(images(doc).map(n=>n.src),[matched]);
+
+ response=new Response(null,{status:404});
+ doc=show();await settle();
+ assert.deepEqual(images(doc).map(n=>n.src),[matched]);
+
+ doc=show([...samples,{...samples[0],photoUrl:'https://lh3.googleusercontent.com/conflict'}]);
+ await settle();
+ assert.equal(images(doc).length,0);
+
+ response=new Response(null,{status:403});
+ doc=show();await settle();
+ assert.equal(images(doc).length,0);
+
+ const calls=fetch.mock.callCount();
+ doc=show(samples,null);
+ assert.equal(fetch.mock.callCount(),calls);
+ assert.equal(images(doc).length,0);
+ controller.abort();
+});
