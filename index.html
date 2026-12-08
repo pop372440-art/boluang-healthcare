@@ -382,7 +382,7 @@
       </div><!-- /mapContextControls -->
 
       <nav class="house-tabs" aria-label="เมนูหลักเจ้าหน้าที่" data-access="staff" hidden>
-        <button type="button" class="nav-tab-btn" data-nav="directory">สืบค้นข้อมูล</button>
+        <button type="button" class="nav-tab-btn" data-nav="directory" id="houseDirectoryTab">สืบค้นข้อมูล</button>
         <button type="button" class="nav-tab-btn" data-nav="map" id="houseSatelliteTab">แผนที่ดาวเทียม</button>
         <button type="button" class="nav-tab-btn" data-nav="analytics">สรุปรายหมู่บ้าน</button>
       </nav>
@@ -514,7 +514,7 @@
               <h2>สรุปข้อมูลรายหมู่บ้าน</h2>
             </div>
             <label for="villageDashboardMode">มุมมอง
-              <select id="villageDashboardMode"><option value="health">สุขภาพรายหมู่บ้าน</option><option value="households">ครัวเรือน</option></select>
+              <select id="villageDashboardMode"><option value="health">สุขภาพรายหมู่บ้าน</option><option value="households">ครัวเรือน</option><option value="parcels" hidden disabled>จุดอ้างอิงแปลง</option></select>
             </label>
           </div>
           <div id="villageDashboardMetrics" class="dashboard-metrics" aria-label="ตัวเลขสรุป"></div>

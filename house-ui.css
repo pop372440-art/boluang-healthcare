@@ -149,3 +149,11 @@ body.parcel-map-active #mapCanvasFrame .facility-tools{display:none}
 .parcel-point-details p{margin:0;line-height:1.45}
 .parcel-point-details a{display:inline-block;margin-top:7px;padding:5px 10px;border-radius:6px;background:#213a82;color:white;font-weight:700;text-decoration:none}
 .parcel-point-details a:focus-visible,.parcel-point-details a:hover{background:#182d67;color:white}
+
+.parcel-primary-action,.parcel-popup-directory,.parcel-jump button{min-height:2.65rem;padding:.35rem .7rem;border:1px solid #146452;border-radius:.5rem;background:#146452;color:#fff;font-weight:600}
+.parcel-popup-directory{display:inline-block;min-height:2rem;margin:.3rem .25rem 0;padding:.2rem .45rem;font-size:.8rem}
+.parcel-jump,.parcel-jump label,.parcel-dashboard-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem}
+.parcel-jump input{width:6rem;min-height:2.65rem;border:1px solid #c9d9d3;border-radius:.5rem;padding:.35rem .5rem;background:#fff}
+.parcel-village-bar{height:.35rem;border-radius:999px;background:#e6efea;overflow:hidden}
+.parcel-village-bar span{height:100%;display:block;background:var(--village-accent)}
+.parcel-dashboard-actions .dashboard-map-link:disabled{color:#64748b;text-decoration:none;cursor:default}
