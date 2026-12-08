@@ -27,24 +27,25 @@ test('parcel points avoid a polygon hole and use the largest valid component',()
 });
 
 test('existing satellite controls can filter points and retain their popup and zoom behavior',async()=>{
-  const {filterParcelRows,mountParcelLayer}=await import('../lib/parcel-layer.mjs');
+  const {filterParcelRows,mountParcelLayer,parcelVillageCounts}=await import('../lib/parcel-layer.mjs');
   const events={}, markers=[];
-  const element=()=>({style:{},children:[],
+  const element=()=>({style:{},children:[],addEventListener(event,listener){this[event]=listener;},
     append(...children){this.children.push(...children);}});
   const doc={createElement:element};
-  let zoom=13, fitted=false;
+  let zoom=13, fitted=false, focused, opened, directoryIndex;
   const map={createPane:element,getZoom:()=>zoom,on(name,listener){events[name]=listener;},
-    invalidateSize(){},fitBounds(){fitted=true;}};
+    invalidateSize(){},fitBounds(){fitted=true;},setView(point){focused=point;}};
   const layer={addTo(){return this;},clearLayers(){markers.length=0;},eachLayer(fn){markers.forEach(fn);}};
   const L={canvas:options=>options,layerGroup:()=>layer,circleMarker:(coords,style)=>({
     style,bindPopup(popup,options){Object.assign(this,{popup,options});return this;},
-    setRadius(radius){this.style.radius=radius;},addTo(){markers.push(this);return this;}
+    setRadius(radius){this.style.radius=radius;},openPopup(){opened=this.popup();},addTo(){markers.push(this);return this;}
   })};
   const control=mountParcelLayer({doc,L,map,
-    villages:Array.from({length:13},(_,i)=>({moo:i+1,name:'บ้านทดสอบ'}))});
-  const rows=[['48/2',12,18500000,98500000],['48/21',12,18501000,98501000],['48/2',1,18502000,98502000]];
+    villages:Array.from({length:13},(_,i)=>({moo:i+1,name:'บ้านทดสอบ'})),
+    onOpenDirectory:index=>{directoryIndex=index;}});
+  const rows=[['48/2',12,18500000,98500000],['48/21',12,18501000,98501000],['48/2',1,18502000,98502000],['48/2',12,18503000,98503000]];
   control.setRows(rows);
-  assert.equal(control.show('','ALL'),3);
+  assert.equal(control.show('','ALL'),4);
   assert.equal(control.show('๔๘ / ๒','12',{fit:true}),filterParcelRows(rows,'๔๘ / ๒','12').length);
   assert.ok(fitted);
   const [marker]=markers;
@@ -54,11 +55,18 @@ test('existing satellite controls can filter points and retain their popup and z
   assert.equal(marker.style.radius,9);
   assert.equal(marker.options.className,'parcel-point-popup');
   assert.deepEqual(marker.popup().children.map(node=>node.textContent),[
-    'บ้านเลขที่ 48/2','หมู่ 12 บ้านทดสอบ ตำบลบ่อหลวง','เทศบาลตำบลบ่อหลวง','📍 18.500000, 98.500000','เปิดใน Google Maps'
+    'บ้านเลขที่ 48/2','หมู่ 12 บ้านทดสอบ ตำบลบ่อหลวง','เทศบาลตำบลบ่อหลวง','📍 18.500000, 98.500000','เปิดใน Google Maps','ดูรายการนี้'
   ]);
+  assert.equal(control.open(1),true);
+  assert.deepEqual(focused,[18.503,98.503]);
+  opened.children.at(-1).click();
+  assert.equal(directoryIndex,1);
+  assert.equal(control.open(99),false);
+  assert.equal(parcelVillageCounts(rows)[11],3);
+  assert.equal(parcelVillageCounts(rows)[0],1);
   control.hide();
   assert.equal(markers.length,0);
-  assert.equal(control.show('','ALL'),3);
+  assert.equal(control.show('','ALL'),4);
   control.setRows([]);
   assert.equal(control.show('','ALL'),0);
 });
