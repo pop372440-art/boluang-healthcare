@@ -14,3 +14,12 @@ test('restored controls remain bound to existing baseline element ids',()=>{
  for(const id of used)assert.ok(ids.has(id)||dynamicIds.includes(id)||id==='quickPushSupabaseBtn',`Missing original control: ${id}`);
 });
 test('original four visual dependencies and styles remain in place',()=>{for(const name of ['tailwindcss.com/3.4.17','leaflet@1.9.4','chart.js@4.4.1','<style>'])assert.ok(html.includes(name));assert.ok(!html.includes('/style.css'));});
+
+test('home search and satellite cannot load estimated parcel points',()=>{
+ const app=readFileSync(new URL('../app.mjs',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ assert.doesNotMatch(app,/\/api\/parcel-points|readLocalParcelRows/);
+ assert.doesNotMatch(html,/satelliteParcelFile|satelliteLocalFile/);
+ assert.match(app,/surveyedHomeRows\(patientsData\)/);
+ assert.match(app,/homeOverlay\?\.setRows\(locationRows\)/);
+});

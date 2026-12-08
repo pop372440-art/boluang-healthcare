@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {houseNumber,directoryRows,directoryStats,pageRecord,renderHouseDirectory,renderParcelDirectory,searchLocationRows} from '../lib/house-directory.mjs';
+import {houseNumber,directoryRows,directoryStats,pageRecord,renderHouseDirectory,renderSurveyedHomeDirectory,surveyedHomeRows} from '../lib/house-directory.mjs';
 import {filterParcelRows} from '../lib/parcel-layer.mjs';
 const rows=[{id:'a',name:'PRIVATE_NAME',address:'บ้านเลขที่ ๑๒ / ๑ หมู่ 1',moo:1,lat:18.1,lng:98.3,group:'ผู้ป่วยติดเตียง',careUnit:'unit',photoUrl:'https://example.invalid/private.jpg'},{id:'b',address:'112/1 หมู่ 1',moo:1,lat:null,lng:null},{id:'c',address:'หมู่ 12 บ้านบ่อหลวง',moo:12}];
 test('exact house search supports Thai digits and slash without matching a neighbouring number',()=>{assert.equal(houseNumber(rows[0]),'12/1');assert.deepEqual(directoryRows(rows,'๑๒ / ๑').map(p=>p.id),['a']);assert.equal(directoryRows(rows,'12').length,0);assert.equal(houseNumber(rows[2]),'');assert.equal(houseNumber({address:'ถนน 12 หมู่ 1'}),'');assert.equal(houseNumber({houseNumber:'13/2',address:'unknown'}),'13/2');});
@@ -70,16 +70,16 @@ test('parcel directory pager counts the same filtered points as the satellite la
  const doc=documentStub();
  const filtered=filterParcelRows(parcels,'๔๘ / ๒','12');
  let page;
- renderParcelDirectory({doc,rows:filtered,ready:true,onPage:i=>{page=i;}});
+ renderSurveyedHomeDirectory({doc,rows:filtered,ready:true,onPage:i=>{page=i;}});
  const nodes=descendants(doc.root);
- assert.ok(nodes.some(n=>n.textContent==='พบ 2 จุดอ้างอิงแปลงตามตัวกรอง'));
+ assert.ok(nodes.some(n=>n.textContent==='พบ 2 จุดตามตัวกรอง'));
  assert.ok(nodes.some(n=>n.textContent==='1 / 2'));
  assert.ok(nodes.some(n=>n.textContent==='บ้านเลขที่ 48/2 · หมู่ที่ 12'));
  assert.ok(nodes.some(n=>n.href?.includes('destination=18.5%2C98.5')));
  assert.ok(nodes.every(n=>n.tag!=='img'));
  nodes.find(n=>n.textContent==='ถัดไป').listeners.click();
  assert.equal(page,1);
- renderParcelDirectory({doc,rows:filterParcelRows(parcels,'123','ALL'),ready:true});
+ renderSurveyedHomeDirectory({doc,rows:filterParcelRows(parcels,'123','ALL'),ready:true});
  assert.ok(descendants(doc.root).some(n=>n.textContent.includes('พบ 0 จุด')));
 });
 
@@ -98,7 +98,7 @@ test('parcel uses Street View first and falls back only to a uniquely matched Sh
  const fetch=t.mock.method(globalThis,'fetch',async()=>response);
  const show=(sheetRows=samples,imageSignal=controller.signal)=>{
   const doc=documentStub();
-  renderParcelDirectory({doc,rows:[point],ready:true,onPage(){},sheetRows,imageSignal});
+  renderSurveyedHomeDirectory({doc,rows:[point],ready:true,onPage(){},sheetRows,imageSignal});
   return doc;
  };
  const images=doc=>descendants(doc.root).filter(n=>n.tag==='img'&&!n.removed);
@@ -129,18 +129,19 @@ test('parcel uses Street View first and falls back only to a uniquely matched Sh
  controller.abort();
 });
 
-test('Sheet-only address 319 moo 7 is searchable and uses its field coordinates and image fallback',async t=>{
+test('the field survey locates 319 moo 7 with its coordinates and image fallback',async t=>{
  const photo='https://lh3.googleusercontent.com/synthetic-photo';
  const record={address:'๓๑๙ หมู่ 7 บ้านพุย',moo:7,lat:18.0416137,lng:98.30265622,source:'google_sheets',photoUrl:photo};
- const parcels=[['319',6,18100000,98300000],['21',7,18110000,98300000]];
- const positions=searchLocationRows(parcels,[record,record,
-   {...record,address:'21 หมู่ 7 บ้านพุย'},{...record,address:'3190 หมู่ 7 บ้านพุย',lat:null}]);
- assert.equal(positions.length,3);
+ const positions=surveyedHomeRows([record,record,
+   {...record,address:'ไร่นา หมู่ 7 บ้านพุย'},
+   {...record,address:'21 หมู่ 7 บ้านพุย',source:'parcel'},
+   {...record,address:'3190 หมู่ 7 บ้านพุย',lat:null}]);
+ assert.equal(positions.length,1);
  const matches=filterParcelRows(positions,'319','7');
- assert.deepEqual(matches,[['319',7,18041614,98302656,'google_sheets']]);
- assert.deepEqual(filterParcelRows(positions,'319','6'),[parcels[0]]);
+ assert.deepEqual(matches,[['319',7,18041614,98302656]]);
+ assert.deepEqual(filterParcelRows(positions,'319','6'),[]);
  const doc=documentStub(),request=t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:404}));
- renderParcelDirectory({doc,rows:matches,ready:true,onPage(){},includesSheet:true,sheetRows:[record],
+ renderSurveyedHomeDirectory({doc,rows:matches,ready:true,onPage(){},sheetRows:[record],
   imageSignal:new AbortController().signal});
  await new Promise(resolve=>setImmediate(resolve));
  const nodes=descendants(doc.root);

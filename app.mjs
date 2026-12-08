@@ -1,7 +1,7 @@
-import {filterParcelRows,mountParcelLayer,parcelPoints,parcelVillageCounts} from './lib/parcel-layer.mjs';
+import {filterParcelRows,mountParcelLayer,parcelVillageCounts} from './lib/parcel-layer.mjs';
 import {householdRounds} from './lib/household-totals.mjs';
 import {directoryRows} from './lib/house-directory.mjs';
-import {renderHouseDirectory,renderParcelDirectory,searchLocationRows} from './lib/house-directory.mjs';
+import {renderHouseDirectory,renderSurveyedHomeDirectory,surveyedHomeRows} from './lib/house-directory.mjs';
 import {mountMapFocus} from './lib/map-focus.mjs';
 import {interfaceAccess,emptyState,connectionPresentation,toggleAllGroups,resetFilters,sessionDescription} from './lib/interface.mjs';
 import {mountHealthUnitLayer} from './lib/health-units.mjs';
@@ -13,80 +13,38 @@ import {toLegacyPatient, toRawPatient, escapeHtml, formatNumber, csvCell} from '
 const patientsData = [];
 let boundaryData = null, cloudSession = null, syncedAt = null, loadingPromise = null;
 let privacyEnabled = true;
-let healthUnitOverlay = null, parcelOverlay = null;
-let parcelRows=[], parcelReady=false, parcelLoading=false, parcelError='', parcelRevision=0, parcelNeedsFit=false;
+let healthUnitOverlay=null,homeOverlay=null,homeNeedsFit=false;
 let locationRows=[];
 function updateLocationRows(){
-  locationRows=searchLocationRows(parcelRows,!privacyEnabled&&interfaceAccess(cloudSession).admin?patientsData:[]);
-  parcelOverlay?.setRows(locationRows);
+  locationRows=!privacyEnabled&&interfaceAccess(cloudSession).admin?surveyedHomeRows(patientsData):[];
+  homeOverlay?.setRows(locationRows);
 }
 function hasLocationData(){
-  return parcelReady||locationRows.length>0;
+  return !privacyEnabled&&['ready','stale'].includes(dataEvidence.phase);
 }
-function parcelDirectoryMode(){
+function homeDirectoryMode(){
   return interfaceAccess(cloudSession).admin&&appState.activeNav==='directory';
 }
-function parcelDashboardMode(){
+function homeDashboardMode(){
   return interfaceAccess(cloudSession).admin&&appState.activeNav==='analytics'&&
-    document.getElementById('villageDashboardMode').value==='parcels';
+    document.getElementById('villageDashboardMode').value==='homes';
 }
-function parcelMode(){
+function homeMapMode(){
   return interfaceAccess(cloudSession).admin&&appState.mapMode==='satellite'&&appState.activeNav==='map';
 }
-function clearParcels(){
-  parcelRevision++;
-  parcelReady=false;
-  parcelNeedsFit=false;
-  parcelError='';
-  parcelLoading=false;
-  parcelRows=[];
+function clearHomeLocations(){
+  homeNeedsFit=false;
   locationRows=[];
-  parcelOverlay?.setRows(locationRows);
+  homeOverlay?.setRows(locationRows);
 }
-function renderParcelPoints(fit=false){
-  if(!parcelOverlay||!parcelMode())return;
-  const count=parcelOverlay.show(houseQuery,appState.villageFilter,{fit:fit||parcelNeedsFit});
-  parcelNeedsFit=false;
-  document.getElementById('satelliteRefresh').disabled=parcelLoading;
-  document.getElementById('satelliteLocalFile').hidden=!parcelError;
+function renderHomePoints(){
+  if(!homeOverlay||!homeMapMode())return;
+  const count=homeOverlay.show(houseQuery,appState.villageFilter,{fit:homeNeedsFit});
+  homeNeedsFit=false;
   const output=document.getElementById('satelliteCount');
-  output.textContent=parcelLoading&&!hasLocationData()?'กำลังโหลดจุด…':hasLocationData()?'แสดง '+count.toLocaleString('th-TH')+' จุด':'';
-  document.getElementById('satelliteStatus').textContent=parcelError||
-    (hasLocationData()&&!count?'ไม่พบพิกัดตามตัวกรองที่เลือก':'');
-}
-async function readLocalParcelRows(file){
-  if(file.size>20*1024*1024)throw new Error('ไฟล์ต้องมีขนาดไม่เกิน 20 MB');
-  const data=JSON.parse(await file.text());
-  return parcelPoints(data).map(({house,moo,lat,lon})=>
-    [house,moo,Math.round(lat*1e6),Math.round(lon*1e6)]);
-}
-async function loadParcels({file,refresh=false}={}){
-  if((!parcelMode()&&!parcelDirectoryMode()&&!parcelDashboardMode())||parcelLoading||(!refresh&&!file&&(parcelReady||parcelError)))return;
-  const revision=++parcelRevision;
-  parcelError='';
-  parcelLoading=true;
-  renderParcelPoints();
-  if(parcelDirectoryMode())renderDirectory();
-  if(parcelDashboardMode())renderVillageDashboard();
-  try {
-    const rows=file?await readLocalParcelRows(file):(await requestApi('/api/parcel-points')).rows;
-    if(revision!==parcelRevision)return;
-    if(!Array.isArray(rows)||!rows.length)throw new Error('ไม่พบแปลงที่มีบ้านเลขที่และเลขหมู่ของตำบลบ่อหลวง');
-    parcelRows=rows;
-    updateLocationRows();
-    parcelNeedsFit=parcelNeedsFit||!parcelReady||Boolean(file);
-    parcelReady=true;
-  }catch(error){
-    if(revision!==parcelRevision)return;
-    parcelError=error instanceof SyntaxError?'อ่าน JSON ไม่สำเร็จ กรุณาเลือกไฟล์ parcel.json':error.message;
-  }finally{
-    if(revision===parcelRevision){
-      parcelLoading=false;
-      renderParcelPoints();
-      if(parcelDirectoryMode())renderDirectory();
-      if(parcelDashboardMode())renderVillageDashboard();
-    }
-  }
+  output.textContent=privacyEnabled?'ซ่อนพิกัดบ้าน':hasLocationData()?'แสดง '+count.toLocaleString('th-TH')+' จุด':'';
+  document.getElementById('satelliteStatus').textContent=
+    hasLocationData()&&!count?'ไม่พบพิกัดบ้านตามตัวกรอง':!privacyEnabled&&dataEvidence.phase==='error'?'โหลดพิกัดบ้านไม่สำเร็จ':'';
 }
 let satelliteHouseQuery='', selfLocation, locationRevision=0;
 let directoryIndex=0,directorySelectedId=null,houseQuery='',houseLocationVillage='';
@@ -99,16 +57,16 @@ function renderDirectory(){
  clearDirectoryImage();
  const admin=interfaceAccess(cloudSession).admin;
  if(admin){
-  if(!parcelDirectoryMode())return;
+  if(!homeDirectoryMode())return;
   const rows=filterParcelRows(locationRows,houseQuery,appState.villageFilter);
   if(!privacyEnabled&&rows.length)directoryImageRequest=new AbortController();
-  renderParcelDirectory({doc:document,rows,index:directoryIndex,ready:hasLocationData(),loading:parcelLoading,error:parcelError,
-    includesSheet:locationRows.length>parcelRows.length,
+  renderSurveyedHomeDirectory({doc:document,rows,index:directoryIndex,ready:hasLocationData(),loading:dataEvidence.phase==='loading',
+    error:privacyEnabled?'ซ่อนพิกัดบ้านในโหมดปกปิดข้อมูล':dataEvidence.phase==='error'?'โหลดพิกัดบ้านไม่สำเร็จ':'',
     imageSignal:directoryImageRequest?.signal,sheetRows:patientsData,
     onPage(index){directoryIndex=index;renderDirectory();},
     onOpenMap(index){
       document.getElementById('houseSatelliteTab').click();
-      if(parcelMode())parcelOverlay?.open(index);
+      if(homeMapMode())homeOverlay?.open(index);
     }});
   return;
  }
@@ -129,27 +87,27 @@ function refreshBlueprint(){dataEvidence.counts=summarize(getFilteredPatients().
       }
 function updateAccessControls(){
  const access=interfaceAccess(cloudSession);
- if(!access.admin){clearParcels();clearDirectoryImage();}
+ if(!access.admin){clearHomeLocations();clearDirectoryImage();}
  const dashboardMode=document.getElementById('villageDashboardMode');
- const parcelOption=dashboardMode.querySelector('option[value="parcels"]');
- parcelOption.hidden=parcelOption.disabled=!access.admin;
- if(!access.admin&&dashboardMode.value==='parcels')dashboardMode.value='health';
+ const homeOption=dashboardMode.querySelector('option[value="homes"]');
+ homeOption.hidden=homeOption.disabled=!access.admin;
+ if(!access.admin&&dashboardMode.value==='homes')dashboardMode.value='health';
  for(const id of ['houseNumberSearch','satelliteHouse','patientSearchInput']){
    const input=document.getElementById(id);
    if(!input)continue;
    input.dataset.openPlaceholder ??= input.placeholder;
-   input.disabled=privacyEnabled && !(access.admin && (id==='houseNumberSearch'||id==='satelliteHouse'));
+   input.disabled=privacyEnabled;
    input.placeholder=input.disabled?'ปิดการค้นหารายบุคคลในโหมดปกปิด':input.dataset.openPlaceholder;
  }
  document.getElementById('directoryPrivacyNote').textContent=access.admin
-   ? (privacyEnabled?'ค้นหาจุดอ้างอิงแปลงเมื่อเปิดโหมดปกปิดข้อมูล':'ค้นหาบ้านเลขที่และหมู่บ้านจากจุดแปลงและข้อมูลภาคสนาม · ใช้ข้อมูลชุดเดียวกับแผนที่ดาวเทียม')
+   ? (privacyEnabled?'โหมดปกปิดข้อมูลเปิดอยู่':'ค้นหาบ้านเลขที่และหมู่บ้านจากข้อมูลภาคสนาม · ใช้ข้อมูลชุดเดียวกับแผนที่ดาวเทียม')
    : privacyEnabled?'โหมดปกปิดแสดงเฉพาะยอดตามหมู่บ้าน ใช้ตัวกรองเพื่อดูภาพรวม'
    : 'เลขที่บ้านอาจซ้ำกันต่างหมู่ ควรเลือกหมู่บ้านด้วย';
  document.getElementById('houseDirectoryIntro').textContent=access.admin
-   ? 'ข้อมูลพิกัด ตำบลบ่อหลวง'
+   ? 'พิกัดบ้านที่บันทึกภาคสนาม ตำบลบ่อหลวง'
    : 'ค้นหาตำแหน่งบ้านจากทะเบียนผู้รับบริการตามสิทธิ์';
  document.getElementById('satelliteMapKey').textContent=access.admin
-   ? (privacyEnabled?'จุดอ้างอิงจากแปลงที่ดิน · สีแยกตามหมู่บ้าน':'จุดแปลงและพิกัดภาคสนาม · สีแยกตามหมู่บ้าน') : privacyEnabled
+   ? (privacyEnabled?'โหมดปกปิดข้อมูลเปิดอยู่':'พิกัดบ้านที่บันทึกภาคสนาม · สีแยกตามหมู่บ้าน') : privacyEnabled
    ? 'โหมดปกปิด: ซ่อนหมุดบ้านผู้รับบริการ · เปิดดูขอบเขตและหน่วยบริการได้'
    : 'หมุดผู้รับบริการใช้สีตามหมู่บ้าน · หน่วยบริการใช้สัญลักษณ์เดิม';
  const mapLabel=document.querySelector('[data-nav="map"] span');if(mapLabel)mapLabel.textContent=access.staff?'แผนที่ผู้รับบริการ':'แผนที่หน่วยบริการ';
@@ -225,13 +183,14 @@ async function requestApi(path, options={}) {
       villageBoundaryLayer = L.layerGroup().addTo(mapInstance);
       markersLayerGroup = L.layerGroup().addTo(mapInstance);
       healthUnitOverlay=mountHealthUnitLayer({L,map:mapInstance,checkbox:document.getElementById('toggleHealthUnitsChk')});
-      parcelOverlay=mountParcelLayer({doc:document,L,map:mapInstance,villages:BO_LUANG_13_VILLAGES,
+      homeOverlay=mountParcelLayer({doc:document,L,map:mapInstance,villages:BO_LUANG_13_VILLAGES,
+        sourceLabel:'พิกัดภาคสนามจาก Google Sheets',
         onOpenDirectory(index){
-          if(!parcelMode())return;
+          if(!homeMapMode())return;
           directoryIndex=index;
           document.getElementById('houseDirectoryTab').click();
         }});
-      window.addEventListener('pagehide',clearParcels);
+      window.addEventListener('pagehide',clearHomeLocations);
       window.addEventListener('pagehide',clearDirectoryImage);
       mountMapFocus({doc:document,win:window,map:mapInstance});
 
@@ -420,7 +379,7 @@ async function requestApi(path, options={}) {
         renderMapAndSidebar();
       }
 
-      if (fitMap && !(parcelMode()&&parcelReady)) {
+      if (fitMap && !(homeMapMode()&&hasLocationData())) {
         try {
           const b = geoLayer.getBounds();
           if (b && b.isValid()) mapInstance.fitBounds(b, { padding: [24, 24] });
@@ -552,30 +511,24 @@ async function requestApi(path, options={}) {
 
     function renderMapAndSidebar() {
       const satellite=Boolean(interfaceAccess(cloudSession).staff&&appState.mapMode==='satellite'&&appState.activeNav==='map');
-      const parcelMap=parcelMode();
+      const homeMap=homeMapMode();
       const filter=document.getElementById('satelliteSearch');filter.hidden=!satellite;
       document.body.classList.toggle('staff-satellite',satellite);
-      document.body.classList.toggle('parcel-map-active',parcelMap);
-      if(parcelMap){
-        renderParcelPoints();
-        void loadParcels();
-      }else{
-        parcelOverlay?.hide();
-        document.getElementById('satelliteRefresh').disabled=false;
-        document.getElementById('satelliteLocalFile').hidden=true;
-      }
+      document.body.classList.toggle('parcel-map-active',homeMap);
+      if(homeMap)renderHomePoints();
+      else homeOverlay?.hide();
       if(!satellite){locationRevision++;selfLocation?.remove();selfLocation=null;document.getElementById('satelliteStatus').textContent='';}
       const rows=getFilteredPatients();
       const filtered = satellite&&!privacyEnabled?directoryRows(rows,satelliteHouseQuery):rows;
       const plotted=privacyEnabled?[]:filtered.filter(p=>validCoordinates(toRawPatient(p)));
-      if(!parcelMap)document.getElementById('satelliteCount').textContent=satellite?(privacyEnabled?'ซ่อนหมุดผู้รับบริการ':`แสดง ${plotted.length.toLocaleString('th-TH')} จุด`):'';
+      if(!homeMap)document.getElementById('satelliteCount').textContent=satellite?(privacyEnabled?'ซ่อนหมุดผู้รับบริการ':`แสดง ${plotted.length.toLocaleString('th-TH')} จุด`):'';
       document.getElementById('visiblePinCount').textContent = privacyEnabled?'—':plotted.length;
       document.getElementById('sidebarListCountBadge').textContent = `${filtered.length} ราย`;
 
       // 1. Render Leaflet Markers (Matching Image 1 InfoWindow with patient name link & address)
       if (mapInstance && markersLayerGroup) {
         markersLayerGroup.clearLayers();
-        if(!parcelMap)plotted.forEach((rawPatient) => {
+        if(!homeMap)plotted.forEach((rawPatient) => {
           const p=displayPatient(rawPatient);
           const meta = getRiskBadgeMeta(p.risk);
           const villageColors=['#e34b42','#ffa032','#f6db22','#9acc42','#3aac65','#20afab','#1ca6eb','#435bcc','#894cc5','#da4ea7','#aa7442','#96252c','#53765d'];
@@ -862,16 +815,16 @@ async function requestApi(path, options={}) {
       return line;
     }
 
-    function renderParcelDashboard(root,metrics,status) {
-      if(parcelError)status.textContent=parcelError;
-      else status.textContent=hasLocationData()?'จุดพิกัดตามตัวกรองเดียวกับหน้าสืบค้นและแผนที่'
-        :parcelLoading?'กำลังโหลดจุดอ้างอิงแปลง…':'ยังไม่มีข้อมูลจุดอ้างอิงแปลง';
-      if(parcelError||hasLocationData()){
-        const refresh=dashboardText('button','อัปเดตจุดแปลง','dashboard-map-link');
-        refresh.type='button';refresh.disabled=parcelLoading;
-        refresh.addEventListener('click',()=>void loadParcels({refresh:true}));
+    function renderHomeDashboard(root,metrics,status) {
+      status.textContent=privacyEnabled?'ซ่อนพิกัดบ้านในโหมดปกปิดข้อมูล'
+        :hasLocationData()?'พิกัดบ้านจาก Google Sheets ใช้ตัวกรองเดียวกับหน้าสืบค้นและแผนที่'
+        :dataEvidence.phase==='loading'?'กำลังโหลดพิกัดบ้าน…':'ยังไม่มีข้อมูลพิกัดบ้าน';
+      if(!privacyEnabled){
+        const refresh=dashboardText('button','อัปเดตพิกัดบ้าน','dashboard-map-link');
+        refresh.type='button';refresh.disabled=dataEvidence.phase==='loading';
+        refresh.addEventListener('click',()=>void syncFromLiveCloud(false));
         status.after(refresh);
-        refresh.id='parcelDashboardRefresh';
+        refresh.id='homeDashboardRefresh';
       }
       if(!hasLocationData())return;
       const fmt=value=>villageDashboardNumber.format(value);
@@ -879,7 +832,7 @@ async function requestApi(path, options={}) {
       const counts=parcelVillageCounts(rows);
       const highest=Math.max(1,...counts);
       for(const [label,value,unit] of [
-        ['จุดพิกัดทั้งหมด',locationRows.length,'จุด'],
+        ['พิกัดบ้านทั้งหมด',locationRows.length,'จุด'],
         ['ตรงตามตัวกรอง',rows.length,'จุด'],
         ['หมู่บ้านที่มีผลค้น',counts.filter(Boolean).length,'หมู่บ้าน']
       ]){
@@ -907,7 +860,7 @@ async function requestApi(path, options={}) {
           button.setAttribute('aria-label',`${label} หมู่ ${moo} ${name}`);
           button.addEventListener('click',()=>{
             appState.villageFilter=String(moo);
-            directoryIndex=0;parcelNeedsFit=true;
+            directoryIndex=0;homeNeedsFit=true;
             document.getElementById('villageSelect').value=String(moo);
             document.getElementById('houseVillage').value=String(moo);
             document.getElementById('satelliteVillage').value=String(moo);
@@ -923,7 +876,7 @@ async function requestApi(path, options={}) {
       const byId = id => document.getElementById(id);
       const root = byId('villageDashboardCards'), metrics = byId('villageDashboardMetrics');
       const status = byId('villageDashboardStatus'), importError = byId('householdImportError');
-      byId('parcelDashboardRefresh')?.remove();
+      byId('homeDashboardRefresh')?.remove();
       root.replaceChildren();
       metrics.replaceChildren();
       status.textContent = importError.textContent = '';
@@ -935,16 +888,15 @@ async function requestApi(path, options={}) {
         return;
       }
 
-      const parcels=parcelDashboardMode();
+      const homes=homeDashboardMode();
       const households = byId('villageDashboardMode').value === 'households';
       byId('householdControls').hidden = !households;
       byId('householdRoundControl').hidden = !importedHouseholds.size;
-      byId('villageDashboardHeading').textContent = parcels?'จุดพิกัดรายหมู่บ้าน':households?'ครัวเรือนรายหมู่บ้าน':'สุขภาพรายหมู่บ้าน';
+      byId('villageDashboardHeading').textContent = homes?'พิกัดบ้านรายหมู่บ้าน':households?'ครัวเรือนรายหมู่บ้าน':'สุขภาพรายหมู่บ้าน';
       document.querySelectorAll('#viewAnalyticsSection > :not(.village-dashboard)')
-        .forEach(el => el.classList.toggle('hidden',households||parcels));
-      if(parcels){
-        renderParcelDashboard(root,metrics,status);
-        void loadParcels();
+        .forEach(el => el.classList.toggle('hidden',households||homes));
+      if(homes){
+        renderHomeDashboard(root,metrics,status);
         return;
       }
       const select = byId('villageSelect');
@@ -1124,7 +1076,6 @@ async function requestApi(path, options={}) {
       refreshBlueprint();
       const houseVillage=document.getElementById('houseVillage');if(houseVillage)houseVillage.value=appState.villageFilter;document.getElementById('satelliteVillage').value=appState.villageFilter;
       renderDirectory();
-      if(parcelDirectoryMode())void loadParcels();
     }
 
     function populateFormSelect() {
@@ -1206,7 +1157,7 @@ async function requestApi(path, options={}) {
 
           const directorySec=document.getElementById('viewHouseDirectorySection');
           directorySec.classList.toggle('hidden',target!=='directory');
-          if(target==='directory'){for(const section of [mapSec,sumSec,anaSec,archSec,sheetsSec])section.classList.add('hidden');renderDirectory();if(parcelDirectoryMode())void loadParcels();}
+          if(target==='directory'){for(const section of [mapSec,sumSec,anaSec,archSec,sheetsSec])section.classList.add('hidden');renderDirectory();}
           else if (target === 'map') {
             mapSec.classList.remove('hidden');
             sumSec.classList.add('hidden');
@@ -1274,20 +1225,20 @@ async function requestApi(path, options={}) {
       for(const option of villageSelect.options)houseVillage.append(option.cloneNode(true));
       const satelliteVillage=document.getElementById('satelliteVillage'), satelliteHouse=document.getElementById('satelliteHouse'), satelliteStatus=document.getElementById('satelliteStatus');
       for(const option of villageSelect.options)satelliteVillage.append(option.cloneNode(true));
-      const applyParcelFilters=(query,village)=>{
+      const applyHomeFilters=(query,village)=>{
         houseQuery=query.trim();
         satelliteHouse.value=document.getElementById('houseNumberSearch').value=houseQuery;
         appState.villageFilter=village;
         villageSelect.value=village;
         directoryIndex=0;
-        parcelNeedsFit=true;
+        homeNeedsFit=true;
         refreshAllViews();
       };
       const applySatellite=()=>{
-        if(parcelMode()){
-          applyParcelFilters(satelliteHouse.value,satelliteVillage.value);
+        if(homeMapMode()){
+          applyHomeFilters(satelliteHouse.value,satelliteVillage.value);
           if(hasLocationData()&&filterParcelRows(locationRows,houseQuery,appState.villageFilter).length===1)
-            parcelOverlay?.open(0);
+            homeOverlay?.open(0);
           return;
         }
         satelliteHouseQuery=privacyEnabled?'':satelliteHouse.value;
@@ -1300,18 +1251,9 @@ async function requestApi(path, options={}) {
       };
       document.getElementById('satelliteSearch').addEventListener('submit',event=>{event.preventDefault();applySatellite();});
       document.getElementById('satelliteClear').addEventListener('click',()=>{satelliteHouse.value='';satelliteVillage.value='ALL';applySatellite();});
-      satelliteVillage.addEventListener('change',()=>{if(parcelMode())applySatellite();});
+      satelliteVillage.addEventListener('change',()=>{if(homeMapMode())applySatellite();});
       document.getElementById('satelliteRefresh').addEventListener('click',()=>{
-        if(parcelMode())void loadParcels({refresh:true});
         void syncFromLiveCloud(false);
-      });
-      document.getElementById('satelliteLocalFile').addEventListener('click',()=>{
-        if(parcelMode())document.getElementById('satelliteParcelFile').click();
-      });
-      document.getElementById('satelliteParcelFile').addEventListener('change',event=>{
-        const file=event.target.files?.[0];
-        event.target.value='';
-        if(file)void loadParcels({file});
       });
       document.getElementById('satelliteLocate').addEventListener('click',()=>{
         if(!navigator.geolocation||!mapInstance){satelliteStatus.textContent='อุปกรณ์นี้ไม่รองรับการแสดงตำแหน่ง';return;}
@@ -1321,8 +1263,8 @@ async function requestApi(path, options={}) {
         },()=>{if(revision===locationRevision)satelliteStatus.textContent='อ่านตำแหน่งไม่ได้ โปรดตรวจสิทธิ์ตำแหน่งของเบราว์เซอร์';},{timeout:10000});
       });
       const applyHouseSearch=()=>{
-        if(parcelDirectoryMode()){
-          applyParcelFilters(document.getElementById('houseNumberSearch').value,houseVillage.value);
+        if(homeDirectoryMode()){
+          applyHomeFilters(document.getElementById('houseNumberSearch').value,houseVillage.value);
           return;
         }
         houseQuery=privacyEnabled&&!interfaceAccess(cloudSession).admin?'':document.getElementById('houseNumberSearch').value.trim();
@@ -1331,13 +1273,12 @@ async function requestApi(path, options={}) {
       };
       document.getElementById('houseSearchForm').addEventListener('submit',event=>{event.preventDefault();applyHouseSearch();});
       document.getElementById('houseRefresh').addEventListener('click',()=>{
-        if(parcelDirectoryMode())void loadParcels({refresh:true});
         void syncFromLiveCloud(false);
       });
-      houseVillage.addEventListener('change',()=>{if(parcelDirectoryMode())applyHouseSearch();});
+      houseVillage.addEventListener('change',()=>{if(homeDirectoryMode())applyHouseSearch();});
       document.getElementById('houseSatelliteTab').addEventListener('click',()=>document.querySelector('[data-map-mode="satellite"]').click());
       document.getElementById('clearHouseSearch').addEventListener('click',()=>{
-        if(parcelDirectoryMode()){applyParcelFilters('','ALL');return;}
+        if(homeDirectoryMode()){applyHomeFilters('','ALL');return;}
         houseQuery='';directoryIndex=0;directorySelectedId=null;document.getElementById('houseNumberSearch').value='';renderDirectory();
       });
 
@@ -1364,9 +1305,9 @@ async function requestApi(path, options={}) {
       document.getElementById('villageSelect').addEventListener('change', (e) => {
         appState.villageFilter = e.target.value;
         directoryIndex=0;
-        if(interfaceAccess(cloudSession).admin)parcelNeedsFit=true;
+        if(interfaceAccess(cloudSession).admin)homeNeedsFit=true;
         refreshAllViews();
-        if(parcelMode())return;
+        if(homeMapMode())return;
         if (mapInstance && appState.mapMode !== 'tactical') {
           if (e.target.value === 'ALL') {
             try {
@@ -1593,7 +1534,7 @@ async function requestApi(path, options={}) {
          const result=await requestApi('/api/patients');
          const next=result.data.map(row=>toLegacyPatient(row,boundaryData));
          if(!syncedAt){window.BoLuangApp.setPrivacy(cloudSession.role!=='admin');}
-         patientsData.splice(0,patientsData.length,...next);updateLocationRows();syncedAt=result.synced_at;dataEvidence.phase='ready';dataEvidence.source=result.source;dataEvidence.linkage=result.linkage||null;populateSourceUnits();
+         patientsData.splice(0,patientsData.length,...next);updateLocationRows();homeNeedsFit=true;syncedAt=result.synced_at;dataEvidence.phase='ready';dataEvidence.source=result.source;dataEvidence.linkage=result.linkage||null;populateSourceUnits();
          populateFormSelect();refreshAllViews();updateCloudBadge(result.source==='google_sheets'?'เชื่อมต่อ Google Sheets แล้ว':'เชื่อมต่อฐานข้อมูลแล้ว');
          if(!silent)showToast(`ซิงค์สำเร็จ ${patientsData.length} รายการ • ${thaiTime(syncedAt)}`);
          return true;
@@ -1627,13 +1568,14 @@ async function requestApi(path, options={}) {
       document.getElementById('seedSupabaseBtn').addEventListener('click',()=>showToast('ทะเบียนต้นทางอ่านอย่างเดียว บันทึกผลตรวจผ่านรายการที่ผูกรหัสแล้ว'));
       document.getElementById('quickPullSupabaseBtn')?.addEventListener('click',()=>syncFromLiveCloud(false));
       document.getElementById('quickOpenConfigBtn')?.addEventListener('click',openConnections);
-      document.getElementById('clearAllFiltersBtn').addEventListener('click',()=>{satelliteHouseQuery='';document.getElementById('satelliteHouse').value='';houseQuery='';directoryIndex=0;directorySelectedId=null;document.getElementById('houseNumberSearch').value='';Object.assign(appState,resetFilters(appState));parcelNeedsFit=true;document.getElementById('patientSearchInput').value='';document.getElementById('clearSearchBtn').classList.add('hidden');document.getElementById('WaitUnitSelect').value='ALL';document.getElementById('villageSelect').value='ALL';refreshAllViews();});
+      document.getElementById('clearAllFiltersBtn').addEventListener('click',()=>{satelliteHouseQuery='';document.getElementById('satelliteHouse').value='';houseQuery='';directoryIndex=0;directorySelectedId=null;document.getElementById('houseNumberSearch').value='';Object.assign(appState,resetFilters(appState));homeNeedsFit=true;document.getElementById('patientSearchInput').value='';document.getElementById('clearSearchBtn').classList.add('hidden');document.getElementById('WaitUnitSelect').value='ALL';document.getElementById('villageSelect').value='ALL';refreshAllViews();});
       document.getElementById('fitHealthUnitsBtn').addEventListener('click',()=>{const checkbox=document.getElementById('toggleHealthUnitsChk');checkbox.checked=true;checkbox.dispatchEvent(new Event('change'));const markers=healthUnitOverlay?.layer.getLayers()||[];if(markers.length)mapInstance.fitBounds(L.latLngBounds(markers.map(m=>m.getLatLng())),{padding:[65,65],maxZoom:13});});
 
       window.BoLuangApp={getPrivacy:()=>privacyEnabled,setPrivacy(enabled){
         const enabling=Boolean(enabled)&&!privacyEnabled;
         privacyEnabled=Boolean(enabled);
         updateLocationRows();
+        if(!privacyEnabled)homeNeedsFit=true;
         if(enabling){
           houseQuery=satelliteHouseQuery=appState.searchQuery='';
           directorySelectedId=null;directoryIndex=0;
