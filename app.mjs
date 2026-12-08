@@ -1,3 +1,4 @@
+import {mountParcelLayer} from './lib/parcel-layer.mjs';
 import {householdRounds} from './lib/household-totals.mjs';
 import {directoryRows} from './lib/house-directory.mjs';
 import {renderHouseDirectory} from './lib/house-directory.mjs';
@@ -12,7 +13,7 @@ import {toLegacyPatient, toRawPatient, escapeHtml, formatNumber, csvCell} from '
 const patientsData = [];
 let boundaryData = null, cloudSession = null, syncedAt = null, loadingPromise = null;
 let privacyEnabled = true;
-let healthUnitOverlay = null;
+let healthUnitOverlay = null, parcelOverlay = null;
 let satelliteHouseQuery='', selfLocation, locationRevision=0;
 let directoryIndex=0,directorySelectedId=null,houseQuery='',houseLocationVillage='';
 let directoryImage;
@@ -38,6 +39,7 @@ function refreshBlueprint(){dataEvidence.counts=summarize(getFilteredPatients().
       }
 function updateAccessControls(){
  const access=interfaceAccess(cloudSession);
+ if(!access.admin)parcelOverlay?.clear();
  for(const id of ['houseNumberSearch','satelliteHouse','patientSearchInput']){
    const input=document.getElementById(id);
    if(!input)continue;
@@ -126,6 +128,9 @@ async function requestApi(path, options={}) {
       villageBoundaryLayer = L.layerGroup().addTo(mapInstance);
       markersLayerGroup = L.layerGroup().addTo(mapInstance);
       healthUnitOverlay=mountHealthUnitLayer({L,map:mapInstance,checkbox:document.getElementById('toggleHealthUnitsChk')});
+      parcelOverlay=mountParcelLayer({doc:document,L,map:mapInstance,villages:BO_LUANG_13_VILLAGES,
+        canView:()=>interfaceAccess(cloudSession).admin});
+      window.addEventListener('pagehide',()=>parcelOverlay.clear());
       mountMapFocus({doc:document,win:window,map:mapInstance});
 
       // โหลดไฟล์ขอบเขตตำบล (boluang.json) และขอบเขตหมู่บ้าน (block.json) อัตโนมัติเมื่อวางไว้ในโฟลเดอร์เดียวกัน
