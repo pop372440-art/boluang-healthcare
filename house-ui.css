@@ -13,7 +13,9 @@ body.map-focus .house-tabs{display:none}
 .satellite-search{background:#fff;border:1px solid #d9e4df;border-radius:14px;padding:1rem;margin-bottom:.95rem;color:#234139}
 .satellite-search[hidden],body.map-focus .satellite-search{display:none!important}
 .satellite-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem}
+.satellite-fields label:has([data-location-source])[hidden]{display:none}
 .satellite-fields label{display:grid;gap:.25rem;font-size:.86rem;font-weight:600}
+@media(min-width:1024px){.satellite-fields:has(label:not([hidden]) > [data-location-source]){grid-template-columns:repeat(5,minmax(0,1fr))}}
 .satellite-fields input,.satellite-fields select,.satellite-actions button{width:100%;min-height:42px;border:1px solid #d5e0db;border-radius:9px;padding:.45rem .65rem;background:#fff}
 .satellite-fields input[readonly]{background:#f5f8f6}
 .satellite-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.8rem}
