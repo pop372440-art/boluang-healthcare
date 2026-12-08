@@ -138,18 +138,11 @@ body.map-focus .house-tabs{display:none}
   #villageDashboardCards {grid-template-columns: 1fr}
 }
 
-.parcel-controls{margin-bottom:.65rem;padding:.6rem .8rem;border:1px solid #cbd5e1;border-radius:.6rem;background:#fff;color:#334155;font-size:.83rem}
-.parcel-controls summary{cursor:pointer;font-weight:700}
-.parcel-controls form,.parcel-controls #parcelLegend{display:flex;flex-wrap:wrap;gap:.45rem .85rem;align-items:center;margin:.55rem 0}
-.parcel-controls input:not([type=checkbox]),.parcel-controls select,.parcel-controls button{border:1px solid #a5b3c3;border-radius:.3rem;padding:.2rem .4rem;max-width:100%}
-.parcel-controls button:hover{background:#eff6ff}
-.parcel-controls .parcel-swatch{display:inline-block;width:.75rem;height:.75rem;margin-right:.25rem;border-radius:50%;border:1px solid #47556977;vertical-align:middle}
 
 body.parcel-map-active #mapCanvasFrame .tambon-map-boundary,
 body.parcel-map-active #mapCanvasFrame .village-map-boundary{stroke:#ffe35a;stroke-width:3;stroke-opacity:1;fill-opacity:0}
 body.parcel-map-active #mapCanvasFrame .tambon-map-boundary{stroke-dasharray:9 6}
 body.parcel-map-active #mapCanvasFrame .facility-tools{display:none}
-body.map-focus #parcelControls{display:none}
 .parcel-point-popup .leaflet-popup-content-wrapper{border:0;border-radius:12px;box-shadow:0 5px 18px #10191455}
 .parcel-point-popup .leaflet-popup-content{margin:12px 15px;color:#172325}
 .parcel-point-details strong{display:block;margin-bottom:4px;font-size:14px}
