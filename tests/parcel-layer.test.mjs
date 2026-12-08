@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parcelPoints} from '../lib/parcel-layer.mjs';
+import {parcelPoints,villageParcelRows} from '../lib/parcel-layer.mjs';
 
 const square=(x,y,width)=>[[x,y],[x+width,y],[x+width,y+width],[x,y+width],[x,y]];
 const feature=(properties={},geometry={type:'Polygon',coordinates:[square(98,18,1)]})=>({
@@ -69,4 +69,16 @@ test('existing satellite controls can filter points and retain their popup and z
   assert.equal(control.show('','ALL'),4);
   control.setRows([]);
   assert.equal(control.show('','ALL'),0);
+});
+
+test('keeps points inside village boundaries irrespective of owner village and omits outside points and holes',()=>{
+  const village=collection([feature({own_moo:'7'},{type:'Polygon',coordinates:[
+    square(98,18,1),square(98.25,18.25,.5)
+  ]}),feature({own_moo:'8'},{type:'Polygon',coordinates:[square(100,18,1)]})]);
+  const edge=['12',2,18100000,98000000];
+  const inside=['15',7,18200000,100100000];
+  const rows=[edge,inside,['16',7,18500000,98500000],['17',7,18100000,99600000]];
+  assert.deepEqual(villageParcelRows(rows,village),[[...edge,'parcel'],[...inside,'parcel']]);
+  assert.deepEqual(villageParcelRows(rows,null),[]);
+  assert.deepEqual(villageParcelRows(rows,collection([])),[]);
 });
