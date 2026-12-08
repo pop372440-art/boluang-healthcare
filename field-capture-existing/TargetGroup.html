@@ -1,0 +1,28 @@
+<div id="targetGroupField" hidden>
+  <label for="targetGroup">กลุ่มเป้าหมาย <span class="required">*</span></label>
+  <select id="targetGroup" disabled>
+    <option value="">— เลือกกลุ่มหลักหนึ่งกลุ่ม —</option>
+    <option value="กลุ่มทั่วไป">กลุ่มทั่วไป</option>
+    <option value="ผู้ป่วยติดเตียง">ผู้ป่วยติดเตียง</option>
+    <option value="ผู้พิการ">ผู้พิการ</option>
+    <option value="กลุ่มเปราะบาง">กลุ่มเปราะบาง</option>
+    <option value="รอตรวจสอบ">รอตรวจสอบ</option>
+  </select>
+</div>
+<script>
+  (() => {
+    const category = document.getElementById('sheetName');
+    const field = document.getElementById('targetGroupField');
+    const select = document.getElementById('targetGroup');
+    const sync = () => {
+      const isPerson = category.value === 'ผู้มีสุขภาวะพึ่งพิง';
+      field.hidden = !isPerson;
+      select.disabled = !isPerson;
+      select.required = isPerson;
+      if (!isPerson) select.value = '';
+    };
+    category.addEventListener('change', sync);
+    category.form?.addEventListener('reset', () => setTimeout(sync, 0));
+    sync();
+  })();
+</script>

@@ -886,9 +886,13 @@ async function requestApi(path, options={}) {
             'ม.11 บ่อสะแง๋', 'ม.12 บ่อพะแวน', 'ม.13 แม่หืด'
           ],
           datasets: [
+            { label: 'กลุ่มทั่วไป', data: countGroup('ปกติ'), backgroundColor: '#0f766e', borderRadius: 4 },
             { label: 'ผู้ป่วยติดเตียง', data: countGroup('ผู้ป่วยติดเตียง'), backgroundColor: '#e11d48', borderRadius: 4 },
             { label: 'ผู้พิการ', data: countGroup('ผู้พิการ'), backgroundColor: '#4f46e5', borderRadius: 4 },
-            { label: 'กลุ่มเปราะบาง', data: countGroup('กลุ่มเปราะบาง'), backgroundColor: '#f59e0b', borderRadius: 4 }
+            { label: 'กลุ่มเปราะบาง', data: countGroup('กลุ่มเปราะบาง'), backgroundColor: '#f59e0b', borderRadius: 4 },
+            ...['รอตรวจสอบ','ไม่ระบุ'].filter(group=>pts.some(p=>p.group===group)).map(group=>({
+              label:group,data:countGroup(group),backgroundColor:group==='รอตรวจสอบ'?'#64748b':'#cbd5e1',borderRadius:4
+            }))
           ]
         },
         options: {
