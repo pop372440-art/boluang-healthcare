@@ -26,17 +26,13 @@ test('parcel points avoid a polygon hole and use the largest valid component',()
   assert.ok(!(point.lon>=99.25&&point.lon<=99.75&&point.lat>=19.25&&point.lat<=19.75));
 });
 
-test('import activates the parcel presentation and zoom updates white-outlined markers', async()=>{
+test('existing satellite controls can filter points and retain their popup and zoom behavior',async()=>{
   const {mountParcelLayer}=await import('../lib/parcel-layer.mjs');
-  const nodes=new Map(), events={}, markers=[], modes=[];
-  const element=()=>({style:{},children:[],value:'',checked:false,
-    append(...children){this.children.push(...children);},
-    prepend(child){this.children.unshift(child);}});
-  const doc={createElement:element,getElementById(id){
-    if(!nodes.has(id))nodes.set(id,{...element(),addEventListener(name,listener){events[id+':'+name]=listener;}});
-    return nodes.get(id);
-  }};
-  let zoom=13, fitted=false, allowed=true;
+  const events={}, markers=[];
+  const element=()=>({style:{},children:[],
+    append(...children){this.children.push(...children);}});
+  const doc={createElement:element};
+  let zoom=13, fitted=false;
   const map={createPane:element,getZoom:()=>zoom,on(name,listener){events[name]=listener;},
     invalidateSize(){},fitBounds(){fitted=true;}};
   const layer={addTo(){return this;},clearLayers(){markers.length=0;},eachLayer(fn){markers.forEach(fn);}};
@@ -44,13 +40,12 @@ test('import activates the parcel presentation and zoom updates white-outlined m
     style,bindPopup(popup,options){Object.assign(this,{popup,options});return this;},
     setRadius(radius){this.style.radius=radius;},addTo(){markers.push(this);return this;}
   })};
-  const control=mountParcelLayer({doc,L,map,villages:Array.from({length:13},(_,i)=>({moo:i+1,name:'บ้านทดสอบ'})),
-    canView:()=>allowed,onVisibilityChange:value=>modes.push(value)});
-  nodes.get('parcelFile').files=[{size:100,text:async()=>JSON.stringify(collection([feature()]))}];
-  await events['parcelFile:change']();
+  const control=mountParcelLayer({doc,L,map,
+    villages:Array.from({length:13},(_,i)=>({moo:i+1,name:'บ้านทดสอบ'}))});
+  control.setRows([['48/2',12,18500000,98500000],['48/21',12,18501000,98501000],['48/2',1,18502000,98502000]]);
+  assert.equal(control.show('','ALL'),3);
+  assert.equal(control.show('๔๘ / ๒','12',{fit:true}),1);
   assert.ok(fitted);
-  assert.deepEqual(modes,[true]);
-  assert.equal(control.isVisible(),true);
   const [marker]=markers;
   assert.deepEqual([marker.style.color,marker.style.weight,marker.style.radius],['#fff',2.4,5.5]);
   assert.equal(marker.style.renderer.pane,'parcelPoints');
@@ -60,8 +55,9 @@ test('import activates the parcel presentation and zoom updates white-outlined m
   assert.deepEqual(marker.popup().children.map(node=>node.textContent),[
     'บ้านเลขที่ 48/2','หมู่ 12 บ้านทดสอบ ตำบลบ่อหลวง','เทศบาลตำบลบ่อหลวง','📍 18.500000, 98.500000','เปิดใน Google Maps'
   ]);
-  allowed=false;
-  control.clear();
-  assert.deepEqual(modes,[true,false]);
+  control.hide();
   assert.equal(markers.length,0);
+  assert.equal(control.show('','ALL'),3);
+  control.setRows([]);
+  assert.equal(control.show('','ALL'),0);
 });
