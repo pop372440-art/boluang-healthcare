@@ -392,6 +392,7 @@
           <div class="satellite-fields">
             <label>บ้านเลขที่ (ตรงตัว)<input id="satelliteHouse" placeholder="เช่น 8/2" autocomplete="off"></label>
             <label>หมู่ที่<select id="satelliteVillage"></select></label>
+            <label hidden>แหล่งพิกัด<select id="satelliteLocationSource" data-location-source disabled><option value="all">ทุกแหล่ง</option><option value="survey">พิกัดภาคสนาม</option><option value="parcel">จุดอ้างอิงแปลง</option></select></label>
             <label>ตำบล<input value="บ่อหลวง" readonly></label>
             <label>เขต อปท.<input value="เทศบาลตำบลบ่อหลวง" readonly></label>
           </div>
@@ -450,6 +451,7 @@
           <label for="houseNumberSearch">บ้านเลขที่ (ตรงตัว)</label>
           <input id="houseNumberSearch" type="text" placeholder="เช่น 12/1" autocomplete="off" class="border rounded-lg px-3 py-2" />
           <label for="houseVillage">หมู่บ้าน</label><select id="houseVillage"></select>
+          <label hidden>แหล่งพิกัด<select id="directoryLocationSource" data-location-source disabled><option value="all">ทุกแหล่ง</option><option value="survey">พิกัดภาคสนาม</option><option value="parcel">จุดอ้างอิงแปลง</option></select></label>
           <button type="submit" class="house-primary">ค้นหา</button>
           <button id="clearHouseSearch" type="button" class="border rounded-lg px-3 py-2">ล้างคำค้น</button>
           <button id="houseRefresh" type="button">อัปเดตข้อมูล</button>
@@ -511,6 +513,7 @@
               <p class="dashboard-eyebrow">เทศบาลตำบลบ่อหลวง</p>
               <h2>สรุปข้อมูลรายหมู่บ้าน</h2>
             </div>
+            <label hidden>แหล่งพิกัด<select id="dashboardLocationSource" data-location-source disabled><option value="all">ทุกแหล่ง</option><option value="survey">พิกัดภาคสนาม</option><option value="parcel">จุดอ้างอิงแปลง</option></select></label>
             <label for="villageDashboardMode">มุมมอง
               <select id="villageDashboardMode"><option value="health">สุขภาพรายหมู่บ้าน</option><option value="households">ครัวเรือน</option><option value="homes" hidden disabled>พิกัดในเขตหมู่บ้าน</option></select>
             </label>

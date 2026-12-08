@@ -27,7 +27,7 @@ test('parcel points avoid a polygon hole and use the largest valid component',()
 });
 
 test('existing satellite controls can filter points and retain their popup and zoom behavior',async()=>{
-  const {filterParcelRows,mountParcelLayer,parcelVillageCounts}=await import('../lib/parcel-layer.mjs');
+  const {filterParcelRows,mountParcelLayer,parcelVillageCounts,rowsByLocationSource,locationSourceCounts}=await import('../lib/parcel-layer.mjs');
   const events={}, markers=[];
   const element=()=>({style:{},children:[],addEventListener(event,listener){this[event]=listener;},
     append(...children){this.children.push(...children);}});
@@ -43,12 +43,15 @@ test('existing satellite controls can filter points and retain their popup and z
   const control=mountParcelLayer({doc,L,map,
     villages:Array.from({length:13},(_,i)=>({moo:i+1,name:'บ้านทดสอบ'})),
     onOpenDirectory:index=>{directoryIndex=index;}});
-  const rows=[['48/2',12,18500000,98500000],['48/21',12,18501000,98501000],['48/2',1,18502000,98502000],['48/2',12,18503000,98503000]];
+  const rows=[['48/2',12,18500000,98500000],['48/21',12,18501000,98501000],['48/2',1,18502000,98502000],['48/2',12,18503000,98503000,'parcel']];
   control.setRows(rows);
   assert.equal(control.show('','ALL'),4);
   assert.equal(control.show('๔๘ / ๒','12',{fit:true}),filterParcelRows(rows,'๔๘ / ๒','12').length);
   assert.ok(fitted);
-  const [marker]=markers;
+  const [reference,marker]=markers;
+  assert.equal(reference.style.dashArray,'3 2');
+  assert.equal(reference.style.fillColor,'#fff');
+  assert.deepEqual(locationSourceCounts(filterParcelRows(rows,'48/2','12')),{survey:1,parcel:1});
   assert.deepEqual([marker.style.color,marker.style.weight,marker.style.radius],['#fff',2.4,5.5]);
   assert.equal(marker.style.renderer.pane,'parcelPoints');
   zoom=17;events.zoomend();
@@ -67,6 +70,14 @@ test('existing satellite controls can filter points and retain their popup and z
   control.hide();
   assert.equal(markers.length,0);
   assert.equal(control.show('','ALL'),4);
+  control.setRows(rowsByLocationSource(rows,'survey'));
+  assert.equal(control.show('48/2','12'),1);
+  assert.equal(control.open(0),true);
+  assert.deepEqual(focused,[18.5,98.5]);
+  control.setRows(rowsByLocationSource(rows,'parcel'));
+  assert.equal(control.show('48/2','12'),1);
+  assert.equal(control.open(0),true);
+  assert.deepEqual(focused,[18.503,98.503]);
   control.setRows([]);
   assert.equal(control.show('','ALL'),0);
 });
