@@ -405,6 +405,20 @@
           <p id="satelliteStatus" role="status"></p>
           <p id="satelliteMapKey" class="satellite-key">โหมดปกปิด: ซ่อนหมุดผู้รับบริการ · เปิดดูขอบเขตและหน่วยบริการได้</p>
         </form>
+        <details id="parcelControls" class="parcel-controls" data-access="admin" hidden>
+          <summary>จุดอ้างอิงแปลงที่ดิน</summary>
+          <form id="parcelSearch">
+            <label>เลือกไฟล์ parcel.json <input id="parcelFile" type="file" accept=".json,.geojson,application/json,application/geo+json"></label>
+            <label><input id="parcelToggle" type="checkbox"> แสดงจุดบนแผนที่</label>
+            <label>หมู่บ้าน <select id="parcelVillage"><option value="">ทุกหมู่บ้าน</option></select></label>
+            <label>บ้านเลขที่ <input id="parcelHouse" type="text" autocomplete="off" placeholder="เช่น 48 หรือ 148/2"></label>
+            <button type="submit">ค้นหาแปลง</button>
+            <button id="parcelClear" type="button">ล้างไฟล์</button>
+          </form>
+          <p id="parcelStatus" role="status"></p>
+          <div id="parcelLegend" aria-label="สีหมู่บ้าน"></div>
+          <p>ไฟล์ประมวลผลบนเครื่องนี้ พิกัดเป็นจุดภายในแปลง บ้านเลขที่และหมู่มาจากที่อยู่เจ้าของแปลง</p>
+        </details>
         <div id="mapCanvasFrame" class="relative w-full flex-1 min-h-[580px] h-[calc(100vh-235px)] rounded-xl overflow-hidden border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
 
           <!-- Floating Top-Left [ แผนที่ | ดาวเทียม ] Minimal Control -->
