@@ -27,7 +27,7 @@ test('parcel points avoid a polygon hole and use the largest valid component',()
 });
 
 test('existing satellite controls can filter points and retain their popup and zoom behavior',async()=>{
-  const {mountParcelLayer}=await import('../lib/parcel-layer.mjs');
+  const {filterParcelRows,mountParcelLayer}=await import('../lib/parcel-layer.mjs');
   const events={}, markers=[];
   const element=()=>({style:{},children:[],
     append(...children){this.children.push(...children);}});
@@ -42,9 +42,10 @@ test('existing satellite controls can filter points and retain their popup and z
   })};
   const control=mountParcelLayer({doc,L,map,
     villages:Array.from({length:13},(_,i)=>({moo:i+1,name:'บ้านทดสอบ'}))});
-  control.setRows([['48/2',12,18500000,98500000],['48/21',12,18501000,98501000],['48/2',1,18502000,98502000]]);
+  const rows=[['48/2',12,18500000,98500000],['48/21',12,18501000,98501000],['48/2',1,18502000,98502000]];
+  control.setRows(rows);
   assert.equal(control.show('','ALL'),3);
-  assert.equal(control.show('๔๘ / ๒','12',{fit:true}),1);
+  assert.equal(control.show('๔๘ / ๒','12',{fit:true}),filterParcelRows(rows,'๔๘ / ๒','12').length);
   assert.ok(fitted);
   const [marker]=markers;
   assert.deepEqual([marker.style.color,marker.style.weight,marker.style.radius],['#fff',2.4,5.5]);

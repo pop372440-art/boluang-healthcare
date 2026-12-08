@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {houseNumber,directoryRows,directoryStats,pageRecord,renderHouseDirectory} from '../lib/house-directory.mjs';
+import {houseNumber,directoryRows,directoryStats,pageRecord,renderHouseDirectory,renderParcelDirectory} from '../lib/house-directory.mjs';
+import {filterParcelRows} from '../lib/parcel-layer.mjs';
 const rows=[{id:'a',name:'PRIVATE_NAME',address:'บ้านเลขที่ ๑๒ / ๑ หมู่ 1',moo:1,lat:18.1,lng:98.3,group:'ผู้ป่วยติดเตียง',careUnit:'unit',photoUrl:'https://example.invalid/private.jpg'},{id:'b',address:'112/1 หมู่ 1',moo:1,lat:null,lng:null},{id:'c',address:'หมู่ 12 บ้านบ่อหลวง',moo:12}];
 test('exact house search supports Thai digits and slash without matching a neighbouring number',()=>{assert.equal(houseNumber(rows[0]),'12/1');assert.deepEqual(directoryRows(rows,'๑๒ / ๑').map(p=>p.id),['a']);assert.equal(directoryRows(rows,'12').length,0);assert.equal(houseNumber(rows[2]),'');assert.equal(houseNumber({address:'ถนน 12 หมู่ 1'}),'');assert.equal(houseNumber({houseNumber:'13/2',address:'unknown'}),'13/2');});
 test('village summary counts records, valid coordinates and unknown house numbers independently',()=>{const stats=directoryStats(rows);assert.equal(stats.length,13);assert.deepEqual(stats[0],{village:1,records:2,located:1,missingHouse:0});assert.equal(stats[11].missingHouse,1);});
@@ -61,4 +62,23 @@ test('image preview prioritizes Street View and only falls back to the sheet pho
  doc=preview({masked:true,query:'12/1',locationVillage:'1',locationRows:[row]});
  await flush();
  assert.equal(doc.elements.filter(n=>n.tag==='img').length,0);
+});
+
+test('parcel directory pager counts the same filtered points as the satellite layer',()=>{
+ const parcels=[['48/2',12,18500000,98500000],['48/21',12,18501000,98501000],
+  ['48/2',1,18502000,98502000],['48/2',12,18503000,98503000]];
+ const doc=documentStub();
+ const filtered=filterParcelRows(parcels,'๔๘ / ๒','12');
+ let page;
+ renderParcelDirectory({doc,rows:filtered,ready:true,onPage:i=>{page=i;}});
+ const nodes=descendants(doc.root);
+ assert.ok(nodes.some(n=>n.textContent==='พบ 2 จุดอ้างอิงแปลงตามตัวกรอง'));
+ assert.ok(nodes.some(n=>n.textContent==='1 / 2'));
+ assert.ok(nodes.some(n=>n.textContent==='บ้านเลขที่ 48/2 · หมู่ที่ 12'));
+ assert.ok(nodes.some(n=>n.href?.includes('destination=18.5%2C98.5')));
+ assert.ok(nodes.every(n=>n.tag!=='img'));
+ nodes.find(n=>n.textContent==='ถัดไป').listeners.click();
+ assert.equal(page,1);
+ renderParcelDirectory({doc,rows:filterParcelRows(parcels,'123','ALL'),ready:true});
+ assert.ok(descendants(doc.root).some(n=>n.textContent.includes('พบ 0 จุด')));
 });
