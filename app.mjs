@@ -129,7 +129,15 @@ async function requestApi(path, options={}) {
       markersLayerGroup = L.layerGroup().addTo(mapInstance);
       healthUnitOverlay=mountHealthUnitLayer({L,map:mapInstance,checkbox:document.getElementById('toggleHealthUnitsChk')});
       parcelOverlay=mountParcelLayer({doc:document,L,map:mapInstance,villages:BO_LUANG_13_VILLAGES,
-        canView:()=>interfaceAccess(cloudSession).admin});
+        canView:()=>interfaceAccess(cloudSession).admin,
+        onVisibilityChange(active){
+          document.body.classList.toggle('parcel-map-active',active);
+          if(active&&appState.mapMode!=='satellite'){
+            document.querySelector('[data-map-mode="satellite"]').click();
+          }else{
+            renderMapAndSidebar();
+          }
+        }});
       window.addEventListener('pagehide',()=>parcelOverlay.clear());
       mountMapFocus({doc:document,win:window,map:mapInstance});
 
@@ -226,6 +234,7 @@ async function requestApi(path, options={}) {
         style: () => {
           if (isTambon) {
             return {
+              className: 'tambon-map-boundary',
               color: '#312e81',
               weight: 3.5,
               dashArray: '8, 4',
@@ -235,6 +244,7 @@ async function requestApi(path, options={}) {
           }
           const c = palette[featureIndex % palette.length];
           return {
+            className: 'village-map-boundary',
             color: c,
             weight: 2.2,
             fillColor: c,
@@ -316,7 +326,7 @@ async function requestApi(path, options={}) {
         renderMapAndSidebar();
       }
 
-      if (fitMap) {
+      if (fitMap && !parcelOverlay?.isVisible()) {
         try {
           const b = geoLayer.getBounds();
           if (b && b.isValid()) mapInstance.fitBounds(b, { padding: [24, 24] });
@@ -448,7 +458,8 @@ async function requestApi(path, options={}) {
 
     function renderMapAndSidebar() {
       const satellite=Boolean(interfaceAccess(cloudSession).staff&&appState.mapMode==='satellite'&&appState.activeNav==='map');
-      const filter=document.getElementById('satelliteSearch');filter.hidden=!satellite;
+      const parcelMap=parcelOverlay?.isVisible()??false;
+      const filter=document.getElementById('satelliteSearch');filter.hidden=!satellite||parcelMap;
       document.body.classList.toggle('staff-satellite',satellite);
       if(!satellite){locationRevision++;selfLocation?.remove();selfLocation=null;document.getElementById('satelliteStatus').textContent='';}
       const rows=getFilteredPatients();
@@ -461,7 +472,7 @@ async function requestApi(path, options={}) {
       // 1. Render Leaflet Markers (Matching Image 1 InfoWindow with patient name link & address)
       if (mapInstance && markersLayerGroup) {
         markersLayerGroup.clearLayers();
-        plotted.forEach((rawPatient) => {
+        if(!parcelMap)plotted.forEach((rawPatient) => {
           const p=displayPatient(rawPatient);
           const meta = getRiskBadgeMeta(p.risk);
           const villageColors=['#e34b42','#ffa032','#f6db22','#9acc42','#3aac65','#20afab','#1ca6eb','#435bcc','#894cc5','#da4ea7','#aa7442','#96252c','#53765d'];
@@ -1117,6 +1128,13 @@ async function requestApi(path, options={}) {
       document.getElementById('houseSearchForm').addEventListener('submit',event=>{event.preventDefault();applyHouseSearch();});
       document.getElementById('houseRefresh').addEventListener('click',()=>syncFromLiveCloud(false));
       document.getElementById('houseSatelliteTab').addEventListener('click',()=>document.querySelector('[data-map-mode="satellite"]').click());
+      document.getElementById('parcelMapTab').addEventListener('click',()=>{
+        if(!interfaceAccess(cloudSession).admin)return;
+        document.getElementById('houseSatelliteTab').click();
+        const controls=document.getElementById('parcelControls');
+        controls.open=true;
+        controls.querySelector('summary').focus();
+      });
       document.getElementById('clearHouseSearch').addEventListener('click',()=>{houseQuery='';directoryIndex=0;directorySelectedId=null;document.getElementById('houseNumberSearch').value='';renderDirectory();});
 
       // Search Input
@@ -1166,7 +1184,9 @@ async function requestApi(path, options={}) {
       document.querySelectorAll('.map-mode-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           const mode = btn.getAttribute('data-map-mode');
-          appState.mapMode = mode;renderMapAndSidebar();
+          appState.mapMode = mode;
+          if(mode!=='satellite')parcelOverlay?.hide();
+          renderMapAndSidebar();
 
           document.querySelectorAll('.map-mode-btn').forEach((b) => {
             b.className = 'map-mode-btn px-3.5 py-1.5 text-xs font-medium bg-white text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition';

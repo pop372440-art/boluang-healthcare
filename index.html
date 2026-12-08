@@ -384,6 +384,7 @@
       <nav class="house-tabs" aria-label="เมนูหลักเจ้าหน้าที่" data-access="staff" hidden>
         <button type="button" class="nav-tab-btn" data-nav="directory">สืบค้นข้อมูล</button>
         <button type="button" class="nav-tab-btn" data-nav="map" id="houseSatelliteTab">แผนที่ดาวเทียม</button>
+        <button type="button" id="parcelMapTab" data-access="admin" hidden>แผนที่แปลงที่ดิน</button>
         <button type="button" class="nav-tab-btn" data-nav="analytics">สรุปรายหมู่บ้าน</button>
       </nav>
       <!-- VIEW 1: Full-Width, Full-Height Interactive Map -->
@@ -406,7 +407,7 @@
           <p id="satelliteMapKey" class="satellite-key">โหมดปกปิด: ซ่อนหมุดผู้รับบริการ · เปิดดูขอบเขตและหน่วยบริการได้</p>
         </form>
         <details id="parcelControls" class="parcel-controls" data-access="admin" hidden>
-          <summary>จุดอ้างอิงแปลงที่ดิน</summary>
+          <summary>จุดอ้างอิงแปลงที่ดิน · เลือกไฟล์หรือกรองหมู่บ้าน</summary>
           <form id="parcelSearch">
             <label>เลือกไฟล์ parcel.json <input id="parcelFile" type="file" accept=".json,.geojson,application/json,application/geo+json"></label>
             <label><input id="parcelToggle" type="checkbox"> แสดงจุดบนแผนที่</label>
